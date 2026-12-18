@@ -73,25 +73,23 @@ export function createRetroPlayer({
 
   container.innerHTML = `
     <div class="retro-player" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
-      <div class="player-iframe-host" id="yt-iframe-host"></div>
+      <div class="player-stage">
+        <div class="player-iframe-host" id="yt-iframe-host"></div>
 
-      <div class="player-click-shield" id="player-click-shield" title="Click to play/pause, double-click for fullscreen">
-        <span class="player-center-btn" id="player-center-btn" aria-hidden="true">&#9654;</span>
-      </div>
-
-      <div class="player-fallback-overlay" id="player-fallback-overlay" hidden>
-        <h3 class="player-fallback-title" id="player-fallback-title">Embedded playback unavailable</h3>
-        <p class="player-fallback-msg" id="player-fallback-msg">
-          This video cannot be played inside an embedded player.
-        </p>
-        <a
-          class="player-fallback-cta"
-          href="${youtubeWatchUrl}"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Open on YouTube &#8599;
-        </a>
+        <div class="player-fallback-overlay" id="player-fallback-overlay" hidden>
+          <h3 class="player-fallback-title" id="player-fallback-title">Embedded playback unavailable</h3>
+          <p class="player-fallback-msg" id="player-fallback-msg">
+            This video cannot be played inside an embedded player.
+          </p>
+          <a
+            class="player-fallback-cta"
+            href="${youtubeWatchUrl}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open on YouTube &#8599;
+          </a>
+        </div>
       </div>
 
       <div class="retro-controls" id="retro-controls">
@@ -152,8 +150,6 @@ export function createRetroPlayer({
 
   const root = container.querySelector('#retro-player-root');
   const host = container.querySelector('#yt-iframe-host');
-  const clickShield = container.querySelector('#player-click-shield');
-  const centerBtn = container.querySelector('#player-center-btn');
   const fallbackOverlay = container.querySelector('#player-fallback-overlay');
   const fallbackTitle = container.querySelector('#player-fallback-title');
   const fallbackMsg = container.querySelector('#player-fallback-msg');
@@ -180,20 +176,16 @@ export function createRetroPlayer({
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
   let progressTimer = null;
-  let hideControlsTimer = null;
-  let clickTimeout = null;
 
   function showFallback(title, message) {
     fallbackTitle.textContent = title;
     fallbackMsg.textContent = message;
     fallbackOverlay.hidden = false;
-    root.classList.remove('controls-hidden');
   }
 
   function updatePlayIcons() {
     playBtn.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
     playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
-    centerBtn.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
     root.classList.toggle('is-playing', isPlaying);
   }
 
@@ -223,18 +215,6 @@ export function createRetroPlayer({
     timeDisplay.textContent = `${formatDuration(safeCur)} / ${formatDuration(safeDur)}`;
   }
 
-  function scheduleHideControls() {
-    window.clearTimeout(hideControlsTimer);
-    root.classList.remove('controls-hidden');
-    if (isPlaying) {
-      hideControlsTimer = window.setTimeout(() => {
-        if (isPlaying && !isDraggingScrubber) {
-          root.classList.add('controls-hidden');
-        }
-      }, 2800);
-    }
-  }
-
   function syncFromPlayer() {
     if (!ytPlayer || !ready || destroyed) return;
     try {
@@ -259,7 +239,6 @@ export function createRetroPlayer({
     } else {
       ytPlayer.playVideo();
     }
-    scheduleHideControls();
   }
 
   function seekTo(seconds) {
@@ -269,7 +248,6 @@ export function createRetroPlayer({
     currentTime = clamped;
     ytPlayer.seekTo(clamped, true);
     renderProgress(clamped, duration, ytPlayer.getVideoLoadedFraction?.() || 0);
-    scheduleHideControls();
   }
 
   function toggleMute() {
@@ -329,19 +307,6 @@ export function createRetroPlayer({
   // Event bindings
   playBtn.addEventListener('click', togglePlayPause);
 
-  clickShield.addEventListener('click', () => {
-    window.clearTimeout(clickTimeout);
-    clickTimeout = window.setTimeout(() => {
-      togglePlayPause();
-    }, 180);
-  });
-
-  clickShield.addEventListener('dblclick', (e) => {
-    e.preventDefault();
-    window.clearTimeout(clickTimeout);
-    toggleFullscreen();
-  });
-
   muteBtn.addEventListener('click', toggleMute);
 
   volumeSlider.addEventListener('input', (e) => {
@@ -383,13 +348,6 @@ export function createRetroPlayer({
     scrubberWrap.releasePointerCapture?.(e.pointerId);
     const frac = calcScrubberFraction(e.clientX);
     seekTo(frac * duration);
-  });
-
-  root.addEventListener('mousemove', scheduleHideControls);
-  root.addEventListener('mouseleave', () => {
-    if (isPlaying) {
-      root.classList.add('controls-hidden');
-    }
   });
 
   // Keyboard shortcuts handler (ignored inside text fields)
@@ -491,12 +449,6 @@ export function createRetroPlayer({
               isPlaying = state === YT.PlayerState.PLAYING;
               updatePlayIcons();
               syncFromPlayer();
-              if (isPlaying) {
-                scheduleHideControls();
-              } else {
-                window.clearTimeout(hideControlsTimer);
-                root.classList.remove('controls-hidden');
-              }
             },
             onError: (ev) => {
               if (destroyed) return;
@@ -523,8 +475,6 @@ export function createRetroPlayer({
     destroy() {
       destroyed = true;
       window.clearInterval(progressTimer);
-      window.clearTimeout(hideControlsTimer);
-      window.clearTimeout(clickTimeout);
       window.removeEventListener('keydown', onKeyDown);
       if (ytPlayer && typeof ytPlayer.destroy === 'function') {
         try {

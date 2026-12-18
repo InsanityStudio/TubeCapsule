@@ -959,15 +959,23 @@ button {
 .retro-player {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
   background: #000000;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   user-select: none;
   border: 1px solid #111111;
 }
 
-.watch-layout.theater-mode .retro-player {
-  max-height: 74vh;
+.player-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+  overflow: hidden;
+}
+
+.watch-layout.theater-mode .player-stage {
+  max-height: calc(76vh - 54px);
   aspect-ratio: 16 / 9;
   margin: 0 auto;
 }
@@ -975,8 +983,15 @@ button {
 .retro-player:fullscreen {
   width: 100vw;
   height: 100vh;
-  max-height: none;
   border: none;
+}
+
+.retro-player:fullscreen .player-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  width: 100%;
 }
 
 .player-iframe-host {
@@ -991,41 +1006,6 @@ button {
   height: 100%;
   border: 0;
   display: block;
-}
-
-/* Transparent click capture layer over iframe so clicks & double-clicks go to our retro UI */
-.player-click-shield {
-  position: absolute;
-  inset: 0 0 46px 0;
-  z-index: 4;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.player-center-btn {
-  width: 68px;
-  height: 48px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(20, 20, 20, 0.82);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  transition: background-color 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.retro-player.is-playing .player-center-btn {
-  opacity: 0;
-  transform: scale(0.92);
-}
-
-.retro-player:hover .player-center-btn {
-  background: var(--accent-red);
 }
 
 /* Embed-Disabled / Error Fallback Overlay */
@@ -1079,22 +1059,15 @@ button {
   color: #ffffff;
 }
 
-/* Custom Retro Control Chrome */
+/* Custom Retro Control Chrome (docked below iframe so Skip Ad & iframe controls are never blocked) */
 .retro-controls {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
   z-index: 6;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(16, 16, 16, 0.92) 35%, rgba(10, 10, 10, 0.96) 100%);
-  padding: 12px 10px 6px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #232323 0%, #141414 100%);
+  border-top: 1px solid #2e2e2e;
+  padding: 6px 10px 6px;
   color: #e5e5e5;
-  transition: opacity 0.22s ease;
-}
-
-.retro-player.controls-hidden .retro-controls {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* Scrubber / Progress Track */

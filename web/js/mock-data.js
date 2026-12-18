@@ -162,9 +162,9 @@ const RAW_DEMO_CATALOG = [
 
   // ===== 2010 - 2014 (Golden Era) =====
   {
-    id: 'QH2-TGUlwu4',
-    title: 'Nyan Cat [original]',
-    channelTitle: 'saraj00n',
+    id: '2yJgwwDcgV8',
+    title: 'Nyan Cat! [Official]',
+    channelTitle: 'NyanCat',
     publishedAt: '2011-04-06T03:30:17Z',
     durationSeconds: 217,
     viewCount: 221000000,
