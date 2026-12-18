@@ -26,7 +26,10 @@
       <div class="masthead-inner">
         <a id="brand-link" class="brand" href="#/" aria-label="TubeCapsule Home">
           <span class="brand-badge" aria-hidden="true">&#9654;</span>
-          <span>TubeCapsule</span>
+          <span class="brand-wordmark">
+            <span class="brand-name"><span class="brand-part-a">Tube</span><span class="brand-part-b">Capsule</span></span>
+            <span class="brand-tagline">Broadcast Yourself</span>
+          </span>
           <span id="brand-tag" class="brand-tag">WEB</span>
         </a>
 
@@ -68,10 +71,10 @@
 
           <label for="skin-select" class="sr-only">YouTube UI era</label>
           <select id="skin-select" class="skin-select" title="Switch YouTube UI era (2005-Present)">
-            <option value="era-2005">2005-2008 Classic</option>
+            <option value="era-2005">2005-2007 Classic</option>
             <option value="era-2009">2009-2011 Retro</option>
-            <option value="era-2012">2012-2014 Cosmic</option>
-            <option value="era-2015">2015-2017 Hitchhiker</option>
+            <option value="era-2012">2012-2013 Cosmic</option>
+            <option value="era-2015">2014-2017 Hitchhiker</option>
             <option value="era-2018">2018-2021 Polymer</option>
             <option value="era-2022">2022-Present Modern</option>
           </select>
@@ -152,7 +155,35 @@
       </div>
     </div>
 
-    <main id="app-root" class="main-container" role="main"></main>
+    <div id="page-shell" class="page-shell">
+      <aside id="guide-sidebar" class="guide-sidebar" aria-label="YouTube Guide">
+        <div class="guide-section">
+          <a id="guide-home" class="guide-item" href="#/">
+            <span class="guide-icon" aria-hidden="true">&#8962;</span>
+            <span>Home</span>
+          </a>
+          <a id="guide-favorites" class="guide-item" href="#/favorites">
+            <span class="guide-icon" aria-hidden="true">&#9733;</span>
+            <span>Favorites</span>
+            <span id="guide-fav-count" class="guide-count">0</span>
+          </a>
+          <a id="guide-history" class="guide-item" href="#/history">
+            <span class="guide-icon" aria-hidden="true">&#8634;</span>
+            <span>History</span>
+            <span id="guide-history-count" class="guide-count">0</span>
+          </a>
+        </div>
+
+        <div class="guide-divider"></div>
+
+        <div class="guide-section">
+          <div class="guide-heading">Best of YouTube</div>
+          <div id="guide-topics" class="guide-topics"></div>
+        </div>
+      </aside>
+
+      <main id="app-root" class="main-container" role="main"></main>
+    </div>
 
     <footer class="site-footer">
       <span id="footer-brand-note">TubeCapsule Web &mdash; Static GitHub Pages frontend + Cloudflare Worker proxy</span>

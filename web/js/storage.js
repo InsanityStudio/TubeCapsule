@@ -16,10 +16,10 @@ export const DEFAULT_TOPICS = [
 ];
 
 export const UI_ERAS = [
-  { id: 'era-2005', label: '2005-2008 Classic', years: '2005-2008' },
+  { id: 'era-2005', label: '2005-2007 Classic', years: '2005-2007' },
   { id: 'era-2009', label: '2009-2011 Retro', years: '2009-2011' },
-  { id: 'era-2012', label: '2012-2014 Cosmic', years: '2012-2014' },
-  { id: 'era-2015', label: '2015-2017 Hitchhiker', years: '2015-2017' },
+  { id: 'era-2012', label: '2012-2013 Cosmic', years: '2012-2013' },
+  { id: 'era-2015', label: '2014-2017 Hitchhiker', years: '2014-2017' },
   { id: 'era-2018', label: '2018-2021 Polymer', years: '2018-2021' },
   { id: 'era-2022', label: '2022-Present Modern', years: '2022-Present' }
 ];

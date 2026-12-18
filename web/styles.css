@@ -427,6 +427,26 @@
   --banner-text: #f3dc98;
 }
 
+/* Native browser form controls (fixes white-on-white <select> popups in Dark mode) */
+[data-mode="light"] {
+  color-scheme: light;
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+[data-mode="dark"] select,
+[data-mode="dark"] select option {
+  background-color: #212121;
+  color: #f1f1f1;
+}
+
 /* ---------- Base Reset ---------- */
 *,
 *::before,
@@ -524,6 +544,26 @@ button {
   border-radius: 5px;
   font-size: 12px;
   line-height: 1;
+}
+
+.brand-wordmark {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.brand-name {
+  display: inline-flex;
+  align-items: center;
+}
+
+.brand-tagline {
+  display: none;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  margin-top: 1px;
 }
 
 .brand-tag {
@@ -1121,11 +1161,148 @@ button {
   color: #ffffff;
 }
 
+/* ---------- Page Shell & Left YouTube Guide Sidebar ---------- */
+.page-shell {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-height: calc(100vh - 110px);
+}
+
+.page-shell .main-container {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.guide-sidebar {
+  display: none;
+  flex-direction: column;
+  width: 214px;
+  flex-shrink: 0;
+  padding: 12px 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 96px;
+  min-height: calc(100vh - 110px);
+}
+
+.page-shell.is-watch-page .guide-sidebar {
+  display: none !important;
+}
+
+.guide-section {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 10px;
+  gap: 2px;
+}
+
+.guide-divider {
+  height: 1px;
+  margin: 10px 12px;
+  background: var(--border-subtle);
+}
+
+.guide-heading {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-red);
+}
+
+.guide-topics {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guide-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+
+.guide-item:hover {
+  background: var(--bg-chip);
+  color: var(--text-primary);
+}
+
+.guide-item.active {
+  background: var(--accent-red);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.guide-item.active .guide-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.guide-icon {
+  width: 16px;
+  text-align: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.guide-count {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--bg-chip);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .guide-sidebar {
+    display: none !important;
+  }
+}
+
 .card-body {
   padding-top: 7px;
   display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.card-avatar {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.card-body-text {
+  display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .card-title {
@@ -1970,15 +2147,53 @@ button {
 }
 
 /* ==========================================================================
-   Era-Specific Structural & Chrome Overrides (Web Archive Faithful Details)
+   Era-Specific Structural & Chrome Overrides (Internet Archive Faithful)
    ========================================================================== */
 
-/* 2005-2008 Classic Web 2.0: compact portal width, glossy blue tabs, framed thumbs, chunky silver player */
+/* ---------- 1. 2005-2007 Classic Web 2.0 (Centered 960px Portal, No Sidebar) ---------- */
+[data-era="era-2005"] .guide-sidebar {
+  display: none !important;
+}
+
 [data-era="era-2005"] .masthead-inner,
 [data-era="era-2005"] .capsule-bar-inner,
 [data-era="era-2005"] .main-container,
 [data-era="era-2005"] .site-footer {
-  max-width: 1080px;
+  max-width: 960px;
+}
+
+/* Classic You[Tube] logo with red rounded-box second half + Broadcast Yourself */
+[data-era="era-2005"] .brand-badge {
+  display: none;
+}
+
+[data-era="era-2005"] .brand-part-b {
+  background: linear-gradient(180deg, #ee2b2b 0%, #b31217 100%);
+  color: #ffffff;
+  border-radius: 5px;
+  padding: 1px 5px;
+  margin-left: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+[data-era="era-2005"] .brand-tagline {
+  display: block;
+}
+
+/* 2006 glossy blue/silver folder tabs in masthead */
+[data-era="era-2005"] .nav-link-btn {
+  border-radius: 5px 5px 0 0;
+  border: 1px solid var(--border-color);
+  background: var(--bg-chip);
+  color: var(--text-link);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+[data-era="era-2005"] .nav-link-btn.active {
+  background: var(--bg-chip-active);
+  color: var(--text-chip-active);
+  border-color: var(--border-color);
 }
 
 [data-era="era-2005"] .capsule-bar {
@@ -1990,12 +2205,30 @@ button {
   border-radius: 4px 4px 0 0;
   border: 1px solid var(--border-color);
   font-weight: 700;
+  font-size: 12px;
+}
+
+/* 2006 boxed module header bar attached directly to the video shelf */
+[data-era="era-2005"] .feed-header {
+  margin-bottom: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  background: var(--bg-btn);
+}
+
+[data-era="era-2005"] .feed-heading {
+  font-size: 14px;
 }
 
 [data-era="era-2005"] .video-shelf,
 [data-era="era-2005"] .watch-card,
 [data-era="era-2005"] .watch-sidebar {
   border: 1px solid var(--border-color);
+}
+
+[data-era="era-2005"] .video-grid {
+  gap: 16px 12px;
 }
 
 [data-era="era-2005"] .thumb-link,
@@ -2006,12 +2239,12 @@ button {
 }
 
 [data-era="era-2005"] .card-title {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 [data-skin="era-2005-light"] .retro-controls {
-  background: linear-gradient(180deg, #e7e7e7 0%, #c6c6c6 50%, #b5b5b5 100%);
-  border-top: 1px solid #999999;
+  background: linear-gradient(180deg, #ececec 0%, #c8c8c8 50%, #b2b2b2 100%);
+  border-top: 2px solid #8c8c8c;
   color: #222222;
 }
 
@@ -2037,7 +2270,7 @@ button {
 
 [data-skin="era-2005-dark"] .retro-controls {
   background: linear-gradient(180deg, #3c3c3c 0%, #262626 50%, #1c1c1c 100%);
-  border-top: 1px solid #525252;
+  border-top: 2px solid #555555;
 }
 
 [data-era="era-2005"] .scrubber-thumb {
@@ -2046,12 +2279,40 @@ button {
   height: 12px;
 }
 
-/* 2009-2011 Retro Broadcast: modular boxed sections, beveled buttons, classic dark-silver bar */
+/* ---------- 2. 2009-2011 Retro Broadcast (Centered 1020px Portal, No Sidebar) ---------- */
+[data-era="era-2009"] .guide-sidebar {
+  display: none !important;
+}
+
 [data-era="era-2009"] .masthead-inner,
 [data-era="era-2009"] .capsule-bar-inner,
 [data-era="era-2009"] .main-container,
 [data-era="era-2009"] .site-footer {
-  max-width: 1160px;
+  max-width: 1020px;
+}
+
+[data-era="era-2009"] .brand-badge {
+  display: none;
+}
+
+[data-era="era-2009"] .brand-part-b {
+  background: linear-gradient(180deg, #e52d27 0%, #b31217 100%);
+  color: #ffffff;
+  border-radius: 5px;
+  padding: 1px 5px;
+  margin-left: 2px;
+}
+
+[data-era="era-2009"] .brand-tagline {
+  display: block;
+}
+
+[data-era="era-2009"] .feed-header {
+  margin-bottom: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  background: var(--bg-btn);
 }
 
 [data-era="era-2009"] .topic-chip,
@@ -2063,7 +2324,7 @@ button {
 }
 
 [data-skin="era-2009-light"] .retro-controls {
-  background: linear-gradient(180deg, #dcdcdc 0%, #b8b8b8 100%);
+  background: linear-gradient(180deg, #e6e6e6 0%, #c0c0c0 100%);
   border-top: 1px solid #8e8e8e;
   color: #1f1f1f;
 }
@@ -2093,15 +2354,60 @@ button {
   border-top: 1px solid #494949;
 }
 
-/* 2012-2014 Cosmic Panda / Early Hitchhiker: flat crisp UI, red active underlines, matte dark player */
+/* ---------- 3. 2012-2013 Cosmic Panda (Iconic Dark Charcoal Left Guide + Cinema Watch Stage) ---------- */
+[data-era="era-2012"] .guide-sidebar {
+  display: flex;
+  width: 196px;
+  background: #242424;
+  border-right: 1px solid #161616;
+  color: #d6d6d6;
+}
+
+[data-era="era-2012"] .guide-divider {
+  background: #353535;
+}
+
+[data-era="era-2012"] .guide-heading {
+  color: #999999;
+}
+
+[data-era="era-2012"] .guide-item {
+  color: #d6d6d6;
+  border-radius: 0;
+  border-left: 3px solid transparent;
+}
+
+[data-era="era-2012"] .guide-item:hover {
+  background: #333333;
+  color: #ffffff;
+}
+
+[data-era="era-2012"] .guide-item.active {
+  background: #171717;
+  color: #ffffff;
+  border-left-color: #cc181e;
+}
+
+[data-era="era-2012"] .guide-count {
+  background: #363636;
+  color: #cccccc;
+}
+
+/* Topics live in the left Guide in 2012 Cosmic Panda */
+[data-era="era-2012"] .topic-bar {
+  display: none;
+}
+
 [data-era="era-2012"] .nav-link-btn.active {
   background: transparent;
   border-bottom: 2px solid var(--accent-red);
   border-radius: 0;
 }
 
-[data-era="era-2012"] .topic-chip {
-  border-radius: 2px;
+[data-era="era-2012"] .watch-player-area {
+  background: #1a1a1a;
+  padding: 12px;
+  border: 1px solid #2b2b2b;
 }
 
 [data-era="era-2012"] .retro-controls {
@@ -2109,7 +2415,50 @@ button {
   border-top: 1px solid #303030;
 }
 
-/* 2018-2021 Polymer Material: borderless grid, pill chips, bold monochrome titles, circular avatars */
+/* ---------- 4. 2014-2017 Hitchhiker Classic (Left Guide with Red Active Bar + Paper Shelves) ---------- */
+[data-era="era-2015"] .guide-sidebar {
+  display: flex;
+  width: 210px;
+}
+
+[data-era="era-2015"] .topic-bar {
+  display: none;
+}
+
+/* ---------- 5. 2018-2021 Polymer Material (Material Left Guide + Pill Chips + Square Thumbs + Card Avatars) ---------- */
+[data-era="era-2018"] .guide-sidebar {
+  display: flex;
+  width: 216px;
+  border-right: 1px solid var(--border-subtle);
+}
+
+[data-era="era-2018"] .guide-heading {
+  color: var(--text-secondary);
+}
+
+[data-era="era-2018"] .guide-item.active {
+  background: var(--bg-chip-hover);
+  color: var(--text-primary);
+}
+
+[data-era="era-2018"] .guide-item.active .guide-count {
+  background: var(--bg-chip);
+  color: var(--text-primary);
+}
+
+[data-era="era-2018"] .topic-bar {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 16px;
+}
+
+[data-era="era-2018"] .topic-chip {
+  border-radius: 16px;
+  padding: 0 13px;
+  border: 1px solid var(--border-subtle);
+}
+
 [data-era="era-2018"] .video-shelf {
   background: transparent;
   border: none;
@@ -2117,10 +2466,8 @@ button {
   padding: 4px 0;
 }
 
-[data-era="era-2018"] .topic-chip {
-  border-radius: 16px;
-  padding: 0 13px;
-  border: 1px solid var(--border-subtle);
+[data-era="era-2018"] .card-avatar {
+  display: flex;
 }
 
 [data-era="era-2018"] .channel-avatar {
@@ -2141,12 +2488,45 @@ button {
   border-color: #ff0000;
 }
 
-/* 2022-Present Rounded Ambient: 12px rounded thumbnails, pill search & buttons, circular avatars, ambient glow */
+/* ---------- 6. 2022-Present Modern Rounded Ambient (Rounded Guide + 12px Thumbs + Pill Controls) ---------- */
+[data-era="era-2022"] .guide-sidebar {
+  display: flex;
+  width: 220px;
+  border-right: none;
+  background: var(--bg-page);
+}
+
+[data-era="era-2022"] .guide-heading {
+  color: var(--text-primary);
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+[data-era="era-2022"] .guide-item {
+  border-radius: 10px;
+  height: 38px;
+}
+
+[data-era="era-2022"] .guide-item.active {
+  background: var(--bg-chip);
+  color: var(--text-primary);
+}
+
+[data-era="era-2022"] .guide-item.active .guide-count {
+  background: var(--bg-chip-hover);
+  color: var(--text-primary);
+}
+
 [data-era="era-2022"] .video-shelf {
   background: transparent;
   border: none;
   box-shadow: none;
   padding: 4px 0;
+}
+
+[data-era="era-2022"] .card-avatar {
+  display: flex;
 }
 
 [data-era="era-2022"] .thumb-link {

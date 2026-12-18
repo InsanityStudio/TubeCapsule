@@ -86,6 +86,14 @@ const appState = {
 // DOM references
 const dom = {
   root: document.getElementById('app-root'),
+  pageShell: document.getElementById('page-shell'),
+  guideSidebar: document.getElementById('guide-sidebar'),
+  guideHome: document.getElementById('guide-home'),
+  guideFavorites: document.getElementById('guide-favorites'),
+  guideHistory: document.getElementById('guide-history'),
+  guideFavCount: document.getElementById('guide-fav-count'),
+  guideHistoryCount: document.getElementById('guide-history-count'),
+  guideTopics: document.getElementById('guide-topics'),
   brandTag: document.getElementById('brand-tag'),
   footerBrandNote: document.getElementById('footer-brand-note'),
   desktopAuthControls: document.getElementById('desktop-auth-controls'),
@@ -209,8 +217,34 @@ function syncYearRangeUi() {
 }
 
 function syncLibraryCounts() {
-  dom.favCount.textContent = String(loadFavorites().length);
-  dom.historyCount.textContent = String(loadHistory().length);
+  const favLen = String(loadFavorites().length);
+  const histLen = String(loadHistory().length);
+  dom.favCount.textContent = favLen;
+  dom.historyCount.textContent = histLen;
+  if (dom.guideFavCount) dom.guideFavCount.textContent = favLen;
+  if (dom.guideHistoryCount) dom.guideHistoryCount.textContent = histLen;
+}
+
+function renderGuideTopics() {
+  if (!dom.guideTopics) return;
+  const topics = getAllTopics();
+  dom.guideTopics.innerHTML = topics
+    .map((topic) => {
+      const active =
+        appState.route.name === 'home' &&
+        appState.activeTopic.toLowerCase() === topic.toLowerCase();
+      return `
+        <button
+          type="button"
+          class="guide-item guide-topic-btn ${active ? 'active' : ''}"
+          data-guide-topic="${escapeHtml(topic)}"
+        >
+          <span class="guide-icon" aria-hidden="true">&#9656;</span>
+          <span>${escapeHtml(topic)}</span>
+        </button>
+      `;
+    })
+    .join('');
 }
 
 function syncWorkerChrome() {
@@ -224,6 +258,13 @@ function syncNavActive(routeName) {
   dom.navHome.classList.toggle('active', routeName === 'home');
   dom.navFavorites.classList.toggle('active', routeName === 'favorites');
   dom.navHistory.classList.toggle('active', routeName === 'history');
+  if (dom.guideHome) dom.guideHome.classList.toggle('active', routeName === 'home');
+  if (dom.guideFavorites) dom.guideFavorites.classList.toggle('active', routeName === 'favorites');
+  if (dom.guideHistory) dom.guideHistory.classList.toggle('active', routeName === 'history');
+  if (dom.pageShell) {
+    dom.pageShell.classList.toggle('is-watch-page', routeName === 'watch');
+  }
+  renderGuideTopics();
 }
 
 function syncShortsButton() {
@@ -317,6 +358,7 @@ function renderVideoCard(video, { showRemoveHistory = false, showRemoveFav = fal
   const viewsText = video.viewCount ? formatViewsUppercase(video.viewCount) : '';
   const durationLabel = video.durationText || (video.durationSeconds ? formatDuration(video.durationSeconds) : '');
   const fallbackImg = createThumbFallbackDataUri(video.title);
+  const channelInitial = escapeHtml((video.channelTitle || 'Y').trim().charAt(0).toUpperCase() || 'Y');
 
   return `
     <article class="video-card" data-video-id="${escapeHtml(video.id)}">
@@ -342,25 +384,28 @@ function renderVideoCard(video, { showRemoveHistory = false, showRemoveFav = fal
         ${favorited ? '&#9733;' : '&#9734;'}
       </button>
       <div class="card-body">
-        <h3 class="card-title">
-          <a href="${watchHref}" title="${escapeHtml(video.title)}">${escapeHtml(video.title)}</a>
-        </h3>
-        <div class="card-channel" title="${escapeHtml(video.channelTitle)}">${escapeHtml(video.channelTitle)}</div>
-        <div class="card-meta">
-          ${viewsText ? `<span>${escapeHtml(viewsText)}</span>` : ''}
-          ${viewsText && relativeDate ? `<span class="card-meta-dot">&bull;</span>` : ''}
-          ${relativeDate ? `<span title="${escapeHtml(formatExactDate(video.publishedAt))}">${escapeHtml(relativeDate)}</span>` : ''}
+        <div class="card-avatar" aria-hidden="true">${channelInitial}</div>
+        <div class="card-body-text">
+          <h3 class="card-title">
+            <a href="${watchHref}" title="${escapeHtml(video.title)}">${escapeHtml(video.title)}</a>
+          </h3>
+          <div class="card-channel" title="${escapeHtml(video.channelTitle)}">${escapeHtml(video.channelTitle)}</div>
+          <div class="card-meta">
+            ${viewsText ? `<span>${escapeHtml(viewsText)}</span>` : ''}
+            ${viewsText && relativeDate ? `<span class="card-meta-dot">&bull;</span>` : ''}
+            ${relativeDate ? `<span title="${escapeHtml(formatExactDate(video.publishedAt))}">${escapeHtml(relativeDate)}</span>` : ''}
+          </div>
+          ${
+            showRemoveHistory
+              ? `<button type="button" class="card-remove-link" data-action="remove-history" data-video-id="${escapeHtml(video.id)}">Remove from history</button>`
+              : ''
+          }
+          ${
+            showRemoveFav
+              ? `<button type="button" class="card-remove-link" data-action="remove-fav" data-video-id="${escapeHtml(video.id)}">Remove from favorites</button>`
+              : ''
+          }
         </div>
-        ${
-          showRemoveHistory
-            ? `<button type="button" class="card-remove-link" data-action="remove-history" data-video-id="${escapeHtml(video.id)}">Remove from history</button>`
-            : ''
-        }
-        ${
-          showRemoveFav
-            ? `<button type="button" class="card-remove-link" data-action="remove-fav" data-video-id="${escapeHtml(video.id)}">Remove from favorites</button>`
-            : ''
-        }
       </div>
     </article>
   `;
@@ -471,6 +516,7 @@ async function loadHomeView({ append = false } = {}) {
 }
 
 function renderHomeView() {
+  renderGuideTopics();
   const { startYear, endYear } = appState.yearRange;
   const topicLabel = appState.activeTopic === 'All' ? 'Shuffled Era Mix' : appState.activeTopic;
   const shortsBadge = appState.shortsOnly ? ' • Under 4 min' : '';
@@ -1242,6 +1288,21 @@ function bindGlobalEvents() {
     syncWorkerChrome();
     closeSettingsModal();
     handleRouteChange();
+  });
+
+  // Guide sidebar topic clicks
+  dom.guideTopics?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-guide-topic]');
+    if (!btn) return;
+    const selected = btn.getAttribute('data-guide-topic');
+    if (!selected) return;
+    appState.activeTopic = selected;
+    appState.shuffleSeed += 1;
+    if (appState.route.name !== 'home') {
+      navigateTo(buildHomeHash());
+    } else {
+      loadHomeView({ append: false });
+    }
   });
 
   // Hash navigation
