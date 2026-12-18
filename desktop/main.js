@@ -458,8 +458,15 @@ function attachWatchFallbackLifecycle() {
       contents
         .executeJavaScript(
           `(function () {
+            window.dispatchEvent(new Event('resize'));
             var v = document.querySelector('video.html5-main-video') || document.querySelector('video');
-            if (v && v.paused) { v.play().catch(function () {}); }
+            if (v) {
+              v.style.setProperty('width', '100vw', 'important');
+              v.style.setProperty('height', '100vh', 'important');
+              v.style.setProperty('left', '0px', 'important');
+              v.style.setProperty('top', '0px', 'important');
+              if (v.paused) { v.play().catch(function () {}); }
+            }
           })();`,
           true
         )
