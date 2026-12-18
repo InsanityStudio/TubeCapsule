@@ -19,6 +19,7 @@ import {
   buildWatchHash,
   parseRoute
 } from '../js/router.js';
+import { filterRelevantVideos, isRelevantFeedVideo } from '../js/api.js';
 import { getDemoVideoById, searchDemoCatalog } from '../js/mock-data.js';
 import {
   UI_ERAS,
@@ -140,4 +141,24 @@ test('All 6 historical YouTube UI eras support both Light and Dark skins plus le
   assert.equal(normalizeSkinId('classic-2015-dark'), 'era-2015-dark');
   assert.equal(normalizeSkinId('retro-2009'), 'era-2009-light');
   assert.equal(normalizeSkinId('unknown-skin'), 'era-2015-light');
+});
+
+test('Feed relevance filter removes non-English/regional spam unless explicitly searched', () => {
+  const sample = [
+    { id: '1', title: 'Crash of the Titans 100% Speedrun', channelTitle: 'PeteThePlayer' },
+    { id: '2', title: 'Top Hits Official Video', channelTitle: 'T-Series' },
+    { id: '3', title: 'Best Hindi Comedy Scene', channelTitle: 'Shemaroo Comedy' },
+    { id: '4', title: 'बॉलीवुड सुपरहिट गाना', channelTitle: 'Zee Music Company' },
+    { id: '5', title: 'Half-Life 2 Physics Showcase', channelTitle: 'ValveFan2007' }
+  ];
+
+  const filtered = filterRelevantVideos(sample, '');
+  assert.deepEqual(
+    filtered.map((v) => v.id),
+    ['1', '5']
+  );
+
+  // Explicit regional/non-Latin searches are never blocked
+  assert.equal(isRelevantFeedVideo(sample[2], 'bollywood comedy'), true);
+  assert.equal(isRelevantFeedVideo(sample[3], 'बॉलीवुड'), true);
 });

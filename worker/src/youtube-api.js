@@ -96,6 +96,8 @@ export async function searchYouTubeApi({
   url.searchParams.set('type', 'video');
   url.searchParams.set('videoEmbeddable', 'true');
   url.searchParams.set('safeSearch', 'moderate');
+  url.searchParams.set('relevanceLanguage', 'en');
+  url.searchParams.set('regionCode', 'US');
   url.searchParams.set('maxResults', String(Math.min(Math.max(maxResults, 1), 25)));
   url.searchParams.set('publishedAfter', bounds.publishedAfter);
   url.searchParams.set('publishedBefore', bounds.publishedBefore);

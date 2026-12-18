@@ -9,19 +9,207 @@ import { getDemoVideoById, searchDemoCatalog, shuffleArray } from './mock-data.j
 import { getAppConfig, getEffectiveWorkerUrl, loadFavorites, loadHistory } from './storage.js';
 
 const TOPIC_QUERY_SEEDS = {
-  All: ['highlights', 'classic', 'official', 'gameplay', 'music video', 'documentary', 'comedy'],
-  Gaming: ['gameplay', 'walkthrough', 'gaming trailer', 'lets play', 'speedrun'],
-  Music: ['official music video', 'live performance', 'album track', 'acoustic session'],
-  Comedy: ['comedy sketch', 'funny classic', 'stand up', 'parody'],
-  Tech: ['tech review', 'computer hardware', 'programming', 'gadget keynote'],
-  Trailers: ['official trailer', 'teaser trailer', 'movie trailer', 'game trailer'],
-  Documentaries: ['documentary', 'history documentary', 'science documentary', 'space']
+  All: [
+    'pc gaming gameplay review',
+    'retro video game walkthrough',
+    'indie rock live performance',
+    'stand up comedy special',
+    'computer hardware review',
+    'science history documentary',
+    'movie trailer hd',
+    'classic youtube viral funny',
+    'speedrun commentary',
+    'electronic music mix',
+    'tech keynote unboxing',
+    'animation short film'
+  ],
+  Gaming: [
+    'gameplay commentary',
+    'video game walkthrough',
+    'game review ign',
+    'lets play episode',
+    'speedrun commentary',
+    'pc gaming montage'
+  ],
+  Music: [
+    'rock music video',
+    'live concert performance',
+    'acoustic studio session',
+    'electronic music album',
+    'hip hop classic track',
+    'indie band live'
+  ],
+  Comedy: [
+    'comedy sketch show',
+    'stand up comedy special',
+    'funny parody video',
+    'improv comedy skit',
+    'late night comedy monologue'
+  ],
+  Tech: [
+    'tech product review',
+    'pc hardware build',
+    'programming tutorial',
+    'smartphone unboxing review',
+    'retro computer tech'
+  ],
+  Trailers: [
+    'hollywood movie trailer',
+    'video game official trailer',
+    'sci fi teaser trailer',
+    'animated film trailer',
+    'e3 game trailer'
+  ],
+  Documentaries: [
+    'science documentary full',
+    'history documentary full',
+    'space astronomy documentary',
+    'nature wildlife documentary',
+    'technology documentary'
+  ]
 };
+
+// Non-Latin scripts (Devanagari/Hindi, Bengali, Punjabi, Gujarati, Tamil, Telugu,
+// Kannada, Malayalam, Arabic, Cyrillic, Thai, CJK, Hangul) filtered out unless
+// the user explicitly searches in a non-Latin script.
+const NON_LATIN_SCRIPT_RE =
+  /[\u0400-\u04FF\u0600-\u06FF\u0900-\u0D7F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+// Regional / Bollywood / TV-serial spam terms that frequently hijack generic
+// English search terms on YouTube. Ignored if the user explicitly searches for them.
+const IRRELEVANT_REGIONAL_TERMS = [
+  'bollywood',
+  'hindi',
+  'punjabi',
+  'bhojpuri',
+  'tamil',
+  'telugu',
+  'malayalam',
+  'kannada',
+  'marathi',
+  'gujarati',
+  'urdu',
+  'haryanvi',
+  'bengali',
+  't-series',
+  'tseries',
+  'zee music',
+  'zee tv',
+  'sony music india',
+  'set india',
+  'sab tv',
+  'colors tv',
+  'shemaroo',
+  'goldmines',
+  'tips official',
+  'tips music',
+  'speed records',
+  'saregama',
+  'eros now',
+  'yrf',
+  'yash raj',
+  'dharma productions',
+  'pen movies',
+  'venus movies',
+  'ultra bollywood',
+  'rajshri',
+  'kapil sharma',
+  'taarak mehta',
+  'cid full episode',
+  'crime patrol',
+  'bhakti',
+  'bhajan',
+  'aarti',
+  'qawwali',
+  'ghazal',
+  'natok',
+  'full movie dubbed',
+  'south indian'
+];
+
+const IRRELEVANT_REGIONAL_RE = new RegExp(
+  `\\b(${IRRELEVANT_REGIONAL_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`,
+  'i'
+);
+
+const STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'this',
+  'that',
+  'official',
+  'video',
+  'youtube',
+  'archive',
+  'part',
+  'full',
+  'live',
+  'watch',
+  'episode',
+  'music'
+]);
+
+/**
+ * Checks whether a video is relevant to an English-language feed.
+ * If the user explicitly searches with non-Latin characters or a regional term,
+ * the filter steps aside so explicit searches always work.
+ */
+export function isRelevantFeedVideo(video, userQuery = '') {
+  if (!video || !video.id) return false;
+  const q = String(userQuery || '');
+  if (NON_LATIN_SCRIPT_RE.test(q) || IRRELEVANT_REGIONAL_RE.test(q)) {
+    return true;
+  }
+
+  const haystack = `${video.title || ''} ${video.channelTitle || ''}`;
+  if (NON_LATIN_SCRIPT_RE.test(haystack)) {
+    return false;
+  }
+  if (IRRELEVANT_REGIONAL_RE.test(haystack)) {
+    return false;
+  }
+  return true;
+}
+
+export function filterRelevantVideos(videos, userQuery = '') {
+  if (!Array.isArray(videos)) return [];
+  return videos.filter((v) => isRelevantFeedVideo(v, userQuery));
+}
+
+function extractSeedFromPersonalLibrary(favorites, history, shuffleSeed) {
+  const pool = [...(Array.isArray(favorites) ? favorites : []), ...(Array.isArray(history) ? history : [])]
+    .filter((v) => v && v.title && !String(v.title).startsWith('YouTube Video ('))
+    .filter((v) => isRelevantFeedVideo(v));
+
+  if (!pool.length) return '';
+
+  const picked = pool[Math.abs(shuffleSeed) % pool.length];
+  const words = stripDateFilters(picked.title)
+    .replace(/[^\w\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP_WORDS.has(w.toLowerCase()))
+    .slice(0, 3);
+
+  return words.join(' ');
+}
 
 function pickTopicQuery(topic, shuffleSeed = 0) {
   const key = Object.keys(TOPIC_QUERY_SEEDS).find(
     (k) => k.toLowerCase() === String(topic || '').toLowerCase()
   );
+
+  // On the "All" homepage feed, personalize half the shuffles using keywords from
+  // the user's own Favorites & Watch History so the feed adapts to their taste.
+  if (key === 'All' && Math.abs(shuffleSeed) % 2 === 1) {
+    const personalSeed = extractSeedFromPersonalLibrary(loadFavorites(), loadHistory(), shuffleSeed);
+    if (personalSeed) {
+      return personalSeed;
+    }
+  }
+
   if (!key) {
     return String(topic || 'classic').trim();
   }
@@ -90,8 +278,13 @@ export async function fetchHomepageFeed({
     endYear: bounds.endYear,
     shorts,
     continuation,
-    maxResults: cfg.PAGE_SIZE
+    maxResults: Math.max(cfg.PAGE_SIZE || 12, 20)
   });
+
+  if (Array.isArray(data.videos)) {
+    const filtered = filterRelevantVideos(data.videos, topic === 'All' ? '' : topic);
+    data.videos = filtered.length > 0 ? filtered : data.videos;
+  }
 
   if (shuffle && !continuation && Array.isArray(data.videos)) {
     data.videos = shuffleArray(data.videos);
@@ -128,7 +321,7 @@ export async function searchVideos({
     });
   }
 
-  return fetchWorkerSearch({
+  const data = await fetchWorkerSearch({
     workerUrl,
     query: cleanQuery,
     startYear: bounds.startYear,
@@ -137,6 +330,14 @@ export async function searchVideos({
     continuation,
     maxResults: cfg.PAGE_SIZE
   });
+
+  if (Array.isArray(data.videos)) {
+    const filtered = filterRelevantVideos(data.videos, cleanQuery);
+    if (filtered.length > 0) {
+      data.videos = filtered;
+    }
+  }
+  return data;
 }
 
 async function fetchWorkerSearch({
@@ -270,13 +471,15 @@ export async function fetchRelatedVideos({ video, startYear, endYear, limit = 10
 
   const data = await fetchWorkerSearch({
     workerUrl,
-    query: titleKeywords || 'classic',
+    query: titleKeywords || 'retro gaming',
     startYear: bounds.startYear,
     endYear: bounds.endYear,
     shorts: false,
     continuation: '',
-    maxResults: limit + 2
+    maxResults: Math.max(limit + 6, 16)
   });
 
-  return (data.videos || []).filter((v) => v.id !== video?.id).slice(0, limit);
+  const relevant = filterRelevantVideos(data.videos || [], titleKeywords);
+  const pool = relevant.length > 0 ? relevant : data.videos || [];
+  return pool.filter((v) => v.id !== video?.id).slice(0, limit);
 }
