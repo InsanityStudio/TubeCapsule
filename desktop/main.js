@@ -156,6 +156,7 @@ function openYouTubeSignInWindow() {
 
     loginWindow = win;
     loginWebContentsId = win.webContents.id;
+    win.removeMenu();
     win.webContents.setUserAgent(SIGNIN_USER_AGENT);
 
     let closingAfterLogin = false;
@@ -279,42 +280,18 @@ function attachEmbedCleaner(webContents) {
 }
 
 function buildAppMenu() {
-  const isMac = process.platform === 'darwin';
+  // Disable the application menu bar completely on Windows/Linux so pressing
+  // Alt never pops open a File/Edit/View menu bar.
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+    return;
+  }
+
   const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
-    {
-      label: 'File',
-      submenu: [
-        {
-          label: 'Sign in to YouTube...',
-          click: () => openYouTubeSignInWindow()
-        },
-        {
-          label: 'Sign Out of YouTube',
-          click: () => clearYouTubeAuthSession()
-        },
-        { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit' }
-      ]
-    },
+    { role: 'appMenu' },
     { role: 'editMenu' },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }
-      ]
-    },
     { role: 'windowMenu' }
   ];
-
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
@@ -348,8 +325,34 @@ async function createMainWindow() {
     }
   });
 
+  mainWindow.removeMenu();
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.setUserAgent(CLEAN_USER_AGENT);
   attachEmbedCleaner(mainWindow.webContents);
+
+  // Keep useful shortcuts (Ctrl+R / F5 reload, F11 fullscreen, F12 / Ctrl+Shift+I DevTools)
+  // working even with the Alt menu bar completely disabled.
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const key = (input.key || '').toLowerCase();
+    if ((input.control || input.meta) && !input.alt && key === 'r') {
+      event.preventDefault();
+      if (input.shift) {
+        mainWindow.webContents.reloadIgnoringCache();
+      } else {
+        mainWindow.webContents.reload();
+      }
+    } else if (key === 'f5') {
+      event.preventDefault();
+      mainWindow.webContents.reload();
+    } else if (key === 'f11') {
+      event.preventDefault();
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    } else if (key === 'f12' || ((input.control || input.meta) && input.shift && key === 'i')) {
+      event.preventDefault();
+      mainWindow.webContents.toggleDevTools();
+    }
+  });
 
   // Strictly lock <webview> attachments to YouTube watch URLs using our shared session
   mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
