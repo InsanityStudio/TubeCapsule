@@ -197,10 +197,53 @@ export function createRetroPlayer({
   let ready = false;
   let destroyed = false;
   let isPlaying = false;
+  let isAdPlaying = false;
   let isDraggingScrubber = false;
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
   let progressTimer = null;
+
+  function detectAdPlaying() {
+    if (!ytPlayer || !ready) return false;
+    try {
+      const state = ytPlayer.getPlayerState?.();
+      // Only check when player is actively playing/buffering/paused (not unstarted/ended)
+      if (state === -1 || state === 0 || state === 5) return false;
+
+      const data = ytPlayer.getVideoData?.();
+      if (data && typeof data.video_id === 'string' && data.video_id.length > 0) {
+        if (data.video_id !== videoId) return true;
+      }
+
+      const url = ytPlayer.getVideoUrl?.();
+      if (typeof url === 'string' && url.includes('v=') && !url.includes(videoId)) {
+        return true;
+      }
+    } catch {
+      // ignore transient YT API read errors
+    }
+    return false;
+  }
+
+  function updateCleanButtonUi() {
+    cleanBtn.classList.toggle('active', cleanMode && !isAdPlaying);
+    cleanBtn.classList.toggle('ad-paused', cleanMode && isAdPlaying);
+    cleanBtn.setAttribute('aria-pressed', cleanMode ? 'true' : 'false');
+    cleanBtn.textContent = cleanMode && isAdPlaying ? 'Ad' : 'Clean';
+    cleanBtn.title =
+      cleanMode && isAdPlaying
+        ? 'Ad detected — Clean View temporarily paused so you can click Skip Ad'
+        : 'Clean View (C): blocks YouTube hover overlays. Auto-pauses during ads.';
+  }
+
+  function updateAdState() {
+    const adNow = detectAdPlaying();
+    if (adNow !== isAdPlaying) {
+      isAdPlaying = adNow;
+      root.classList.toggle('ad-playing', isAdPlaying);
+      updateCleanButtonUi();
+    }
+  }
 
   function showFallback(title, message) {
     fallbackTitle.textContent = title;
@@ -242,6 +285,7 @@ export function createRetroPlayer({
 
   function syncFromPlayer() {
     if (!ytPlayer || !ready || destroyed) return;
+    updateAdState();
     try {
       const d = ytPlayer.getDuration();
       if (Number.isFinite(d) && d > 0) duration = d;
