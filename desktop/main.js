@@ -1,0 +1,380 @@
+/**
+ * TubeCapsule Desktop - Electron Main Process
+ *
+ * Features:
+ * 1. Serves the existing web/ frontend over a local 127.0.0.1 HTTP server
+ *    reusing the live Cloudflare Worker (web/config.js).
+ * 2. Automatically injects overlay-hiding CSS into every youtube.com/embed/*
+ *    and youtube-nocookie.com/embed/* subframe and notifies the retro player
+ *    with TUBECAPSULE_CLEANER_ACTIVE (keeping Skip Ad clickable).
+ * 3. Built-in YouTube Premium sign-in using a shared persistent session
+ *    (persist:tubecapsule) with third-party cookies allowed for YouTube embeds,
+ *    plus Sign Out that preserves TubeCapsule localStorage (Favorites & History).
+ */
+
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { app, BrowserWindow, ipcMain, Menu, session, shell, webFrameMain } = require('electron');
+
+const {
+  SESSION_PARTITION,
+  YOUTUBE_SIGNIN_URL,
+  buildCleanChromeUserAgent,
+  hasYouTubeAuthCookies,
+  isGoogleOrYouTubeAuthDomain,
+  isPostSignInYouTubeUrl
+} = require('./auth-helpers');
+const { buildFrameInjectionScript, isYouTubeEmbedUrl } = require('./embed-cleaner');
+const { resolveWebDir, startStaticServer } = require('./static-server');
+
+// Allow YouTube/Google session cookies inside cross-site youtube.com/embed/* iframes
+// so a signed-in YouTube Premium account plays embedded videos ad-free.
+app.commandLine.appendSwitch(
+  'disable-features',
+  'ThirdPartyStoragePartitioning,TrackingProtection3pcd,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure'
+);
+
+const ALLOWED_WORKER_PORTS = new Set([4173, 5173, 8080]);
+const FRAME_INJECTION_SCRIPT = buildFrameInjectionScript();
+const CLEAN_USER_AGENT = buildCleanChromeUserAgent();
+
+let mainWindow = null;
+let loginWindow = null;
+let localServer = null;
+let activeSession = null;
+
+function getAppIconPath() {
+  const iconPath = path.join(__dirname, 'assets', 'icon.png');
+  return fs.existsSync(iconPath) ? iconPath : undefined;
+}
+
+function isSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+async function getAuthStatus() {
+  if (!activeSession) {
+    return { signedIn: false };
+  }
+  try {
+    const ytCookies = await activeSession.cookies.get({ domain: 'youtube.com' });
+    const googleCookies = await activeSession.cookies.get({ domain: 'google.com' });
+    const signedIn =
+      hasYouTubeAuthCookies(ytCookies) || hasYouTubeAuthCookies(googleCookies);
+    return { signedIn };
+  } catch {
+    return { signedIn: false };
+  }
+}
+
+function broadcastAuthStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('desktop:auth-changed', status);
+  }
+}
+
+async function clearYouTubeAuthSession() {
+  if (!activeSession) {
+    return { signedIn: false };
+  }
+
+  const allCookies = await activeSession.cookies.get({});
+  const removals = [];
+
+  for (const cookie of allCookies) {
+    if (!isGoogleOrYouTubeAuthDomain(cookie.domain)) {
+      continue;
+    }
+    const cleanDomain = String(cookie.domain || '').replace(/^\./, '');
+    const protocol = cookie.secure ? 'https' : 'http';
+    const cookiePath = cookie.path || '/';
+    const cookieUrl = `${protocol}://${cleanDomain}${cookiePath}`;
+    removals.push(
+      activeSession.cookies.remove(cookieUrl, cookie.name).catch(() => {})
+    );
+  }
+
+  await Promise.all(removals);
+  await activeSession.cookies.flushStore().catch(() => {});
+
+  const status = await getAuthStatus();
+  broadcastAuthStatus(status);
+  return status;
+}
+
+function openYouTubeSignInWindow() {
+  return new Promise((resolve) => {
+    if (loginWindow && !loginWindow.isDestroyed()) {
+      loginWindow.focus();
+      loginWindow.once('closed', async () => {
+        const status = await getAuthStatus();
+        broadcastAuthStatus(status);
+        resolve(status);
+      });
+      return;
+    }
+
+    const win = new BrowserWindow({
+      width: 520,
+      height: 700,
+      minWidth: 420,
+      minHeight: 540,
+      parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+      title: 'Sign in to YouTube - TubeCapsule',
+      icon: getAppIconPath(),
+      autoHideMenuBar: true,
+      backgroundColor: '#ffffff',
+      webPreferences: {
+        partition: SESSION_PARTITION,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+
+    loginWindow = win;
+    win.webContents.setUserAgent(CLEAN_USER_AGENT);
+
+    let closingAfterLogin = false;
+
+    async function checkLoginCompletion(url) {
+      if (closingAfterLogin || win.isDestroyed()) return;
+      if (!isPostSignInYouTubeUrl(url)) return;
+
+      const status = await getAuthStatus();
+      if (status.signedIn) {
+        closingAfterLogin = true;
+        await activeSession.cookies.flushStore().catch(() => {});
+        broadcastAuthStatus(status);
+        if (!win.isDestroyed()) {
+          win.close();
+        }
+      }
+    }
+
+    win.webContents.on('did-navigate', (_event, url) => {
+      checkLoginCompletion(url);
+    });
+
+    win.webContents.on('did-navigate-in-page', (_event, url) => {
+      checkLoginCompletion(url);
+    });
+
+    win.on('closed', async () => {
+      if (loginWindow === win) {
+        loginWindow = null;
+      }
+      const status = await getAuthStatus();
+      broadcastAuthStatus(status);
+      resolve(status);
+    });
+
+    win.loadURL(YOUTUBE_SIGNIN_URL, { userAgent: CLEAN_USER_AGENT });
+  });
+}
+
+function configureSession(ses, serverOrigin, serverPort) {
+  ses.setUserAgent(CLEAN_USER_AGENT);
+
+  // If all preferred Worker-allowlisted ports (4173, 5173, 8080) were busy and
+  // we fell back to an ephemeral port, bridge CORS cleanly for Worker API calls.
+  if (!ALLOWED_WORKER_PORTS.has(serverPort)) {
+    const workerFilter = { urls: ['https://*.workers.dev/*'] };
+
+    ses.webRequest.onBeforeSendHeaders(workerFilter, (details, callback) => {
+      const headers = { ...details.requestHeaders };
+      if (headers.Origin === serverOrigin) {
+        headers.Origin = 'http://127.0.0.1:4173';
+      } else if (headers.origin === serverOrigin) {
+        headers.origin = 'http://127.0.0.1:4173';
+      }
+      callback({ requestHeaders: headers });
+    });
+
+    ses.webRequest.onHeadersReceived(workerFilter, (details, callback) => {
+      const responseHeaders = { ...details.responseHeaders };
+      const existingKey = Object.keys(responseHeaders).find(
+        (k) => k.toLowerCase() === 'access-control-allow-origin'
+      );
+      if (existingKey) {
+        responseHeaders[existingKey] = [serverOrigin];
+      }
+      callback({ responseHeaders });
+    });
+  }
+}
+
+function attachEmbedCleaner(webContents) {
+  function injectIntoFrame(frame) {
+    if (!frame || frame.isDestroyed()) return;
+    if (!isYouTubeEmbedUrl(frame.url)) return;
+
+    frame.executeJavaScript(FRAME_INJECTION_SCRIPT).catch(() => {
+      // Frame may have navigated or been torn down before injection completed
+    });
+  }
+
+  webContents.on(
+    'did-frame-navigate',
+    (_event, _url, _httpCode, _httpText, isMainFrame, frameProcessId, frameRoutingId) => {
+      if (isMainFrame) return;
+      const frame = webFrameMain.fromId(frameProcessId, frameRoutingId);
+      injectIntoFrame(frame);
+    }
+  );
+
+  webContents.on(
+    'did-frame-finish-load',
+    (_event, isMainFrame, frameProcessId, frameRoutingId) => {
+      if (isMainFrame) return;
+      const frame = webFrameMain.fromId(frameProcessId, frameRoutingId);
+      injectIntoFrame(frame);
+    }
+  );
+}
+
+function buildAppMenu() {
+  const isMac = process.platform === 'darwin';
+  const template = [
+    ...(isMac ? [{ role: 'appMenu' }] : []),
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'Sign in to YouTube...',
+          click: () => openYouTubeSignInWindow()
+        },
+        {
+          label: 'Sign Out of YouTube',
+          click: () => clearYouTubeAuthSession()
+        },
+        { type: 'separator' },
+        isMac ? { role: 'close' } : { role: 'quit' }
+      ]
+    },
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }
+      ]
+    },
+    { role: 'windowMenu' }
+  ];
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function createMainWindow() {
+  const webDir = resolveWebDir({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    baseDir: __dirname
+  });
+
+  localServer = await startStaticServer(webDir);
+  activeSession = session.fromPartition(SESSION_PARTITION);
+  configureSession(activeSession, localServer.origin, localServer.port);
+
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'TubeCapsule Desktop',
+    icon: getAppIconPath(),
+    autoHideMenuBar: true,
+    backgroundColor: '#111111',
+    webPreferences: {
+      partition: SESSION_PARTITION,
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  mainWindow.webContents.setUserAgent(CLEAN_USER_AGENT);
+  attachEmbedCleaner(mainWindow.webContents);
+
+  // Open target="_blank" links (such as "Open on YouTube") in the default browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternalUrl(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  await mainWindow.loadURL(localServer.origin);
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('desktop:get-auth-status', async () => getAuthStatus());
+
+  ipcMain.handle('desktop:sign-in', async () => openYouTubeSignInWindow());
+
+  ipcMain.handle('desktop:sign-out', async () => clearYouTubeAuthSession());
+
+  ipcMain.handle('desktop:open-external', async (_event, url) => {
+    if (isSafeExternalUrl(url)) {
+      await shell.openExternal(url);
+    }
+  });
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    buildAppMenu();
+    registerIpcHandlers();
+    await createMainWindow();
+
+    app.on('activate', async () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        await createMainWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+
+  app.on('before-quit', () => {
+    if (localServer) {
+      localServer.close().catch(() => {});
+      localServer = null;
+    }
+  });
+}

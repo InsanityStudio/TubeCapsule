@@ -27,7 +27,7 @@
         <a id="brand-link" class="brand" href="#/" aria-label="TubeCapsule Home">
           <span class="brand-badge" aria-hidden="true">&#9654;</span>
           <span>TubeCapsule</span>
-          <span class="brand-tag">WEB</span>
+          <span id="brand-tag" class="brand-tag">WEB</span>
         </a>
 
         <form id="search-form" class="search-form" role="search" aria-label="Search videos by era">
@@ -72,6 +72,27 @@
             <option value="classic-2015-dark">Classic 2015 Dark</option>
             <option value="retro-2009">Retro 2009</option>
           </select>
+
+          <div id="desktop-auth-controls" class="desktop-auth-controls" hidden>
+            <button
+              id="yt-signin-btn"
+              class="icon-action-btn yt-auth-btn"
+              type="button"
+              title="Sign in with your YouTube Premium account for ad-free playback"
+            >
+              <span id="yt-auth-dot" class="yt-auth-dot" aria-hidden="true">&#9679;</span>
+              <span id="yt-auth-label">Sign in to YouTube</span>
+            </button>
+            <button
+              id="yt-signout-btn"
+              class="icon-action-btn yt-signout-btn"
+              type="button"
+              title="Sign out of YouTube and clear Google/YouTube session cookies"
+              hidden
+            >
+              Sign Out
+            </button>
+          </div>
 
           <button id="open-settings-btn" class="icon-action-btn" type="button" title="Configure Cloudflare Worker URL">
             <span id="worker-status-dot" aria-hidden="true">&#9679;</span>
@@ -120,7 +141,7 @@
     <main id="app-root" class="main-container" role="main"></main>
 
     <footer class="site-footer">
-      <span>TubeCapsule Web &mdash; Static GitHub Pages frontend + Cloudflare Worker proxy</span>
+      <span id="footer-brand-note">TubeCapsule Web &mdash; Static GitHub Pages frontend + Cloudflare Worker proxy</span>
       <span>Tip: On the watch page, use Space/K (play), J/L (seek), M (mute), T (theater), F (fullscreen).</span>
     </footer>
 

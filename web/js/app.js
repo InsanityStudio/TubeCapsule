@@ -77,12 +77,20 @@ const appState = {
   activePlayer: null,
   currentVideo: null,
   relatedVideos: [],
-  route: { name: 'home' }
+  route: { name: 'home' },
+  desktopSignedIn: null
 };
 
 // DOM references
 const dom = {
   root: document.getElementById('app-root'),
+  brandTag: document.getElementById('brand-tag'),
+  footerBrandNote: document.getElementById('footer-brand-note'),
+  desktopAuthControls: document.getElementById('desktop-auth-controls'),
+  ytSigninBtn: document.getElementById('yt-signin-btn'),
+  ytAuthDot: document.getElementById('yt-auth-dot'),
+  ytAuthLabel: document.getElementById('yt-auth-label'),
+  ytSignoutBtn: document.getElementById('yt-signout-btn'),
   searchForm: document.getElementById('search-form'),
   searchInput: document.getElementById('search-input'),
   shortsToggleBtn: document.getElementById('shorts-toggle-btn'),
@@ -199,6 +207,83 @@ function syncNavActive(routeName) {
 
 function syncShortsButton() {
   dom.shortsToggleBtn.setAttribute('aria-pressed', appState.shortsOnly ? 'true' : 'false');
+}
+
+function getDesktopApi() {
+  return window.tubeCapsuleDesktop && window.tubeCapsuleDesktop.isDesktop
+    ? window.tubeCapsuleDesktop
+    : null;
+}
+
+function syncDesktopAuthUi(status) {
+  const signedIn = Boolean(status && status.signedIn);
+  const prevSignedIn = appState.desktopSignedIn;
+  appState.desktopSignedIn = signedIn;
+
+  if (!dom.desktopAuthControls) return;
+
+  dom.ytSigninBtn.classList.toggle('signed-in', signedIn);
+  dom.ytAuthLabel.textContent = signedIn ? 'YouTube Signed In' : 'Sign in to YouTube';
+  dom.ytSigninBtn.title = signedIn
+    ? 'Signed in to YouTube (click to open YouTube account window)'
+    : 'Sign in with your YouTube Premium account for ad-free playback';
+  dom.ytSignoutBtn.hidden = !signedIn;
+
+  // If auth state changed while watching a video, reload the watch player so
+  // the embed iframe immediately uses the updated YouTube session cookies.
+  if (
+    prevSignedIn !== null &&
+    prevSignedIn !== signedIn &&
+    appState.route.name === 'watch' &&
+    appState.route.videoId &&
+    !appState.route.invalid
+  ) {
+    loadWatchView(appState.route.videoId, false);
+  }
+}
+
+function initDesktopBridge() {
+  const desktopApi = getDesktopApi();
+  if (!desktopApi || !dom.desktopAuthControls) return;
+
+  if (dom.brandTag) {
+    dom.brandTag.textContent = 'DESKTOP';
+  }
+  if (dom.footerBrandNote) {
+    dom.footerBrandNote.textContent =
+      'TubeCapsule Desktop - Native Electron app + Cloudflare Worker proxy';
+  }
+
+  dom.desktopAuthControls.hidden = false;
+
+  desktopApi
+    .getAuthStatus()
+    .then((status) => syncDesktopAuthUi(status))
+    .catch(() => syncDesktopAuthUi({ signedIn: false }));
+
+  desktopApi.onAuthChanged((status) => {
+    syncDesktopAuthUi(status);
+  });
+
+  dom.ytSigninBtn.addEventListener('click', async () => {
+    dom.ytSigninBtn.disabled = true;
+    try {
+      const status = await desktopApi.signIn();
+      syncDesktopAuthUi(status);
+    } finally {
+      dom.ytSigninBtn.disabled = false;
+    }
+  });
+
+  dom.ytSignoutBtn.addEventListener('click', async () => {
+    dom.ytSignoutBtn.disabled = true;
+    try {
+      const status = await desktopApi.signOut();
+      syncDesktopAuthUi(status);
+    } finally {
+      dom.ytSignoutBtn.disabled = false;
+    }
+  });
 }
 
 /* ---------- Reusable Video Card Renderer ---------- */
@@ -1144,6 +1229,7 @@ function init() {
   syncLibraryCounts();
   syncWorkerChrome();
   syncShortsButton();
+  initDesktopBridge();
   bindGlobalEvents();
   handleRouteChange();
 }

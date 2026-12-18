@@ -199,6 +199,7 @@ export function createRetroPlayer({
   let isPlaying = false;
   let isAdPlaying = false;
   let extCleanerActive = false;
+  let cleanerSource = 'extension';
   let isDraggingScrubber = false;
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
@@ -208,6 +209,9 @@ export function createRetroPlayer({
     if (destroyed) return;
     if (e.data && e.data.type === 'TUBECAPSULE_CLEANER_ACTIVE') {
       extCleanerActive = true;
+      cleanerSource =
+        e.data.source ||
+        (window.tubeCapsuleDesktop && window.tubeCapsuleDesktop.isDesktop ? 'desktop' : 'extension');
       root.classList.add('ext-cleaner-active');
       updateCleanButtonUi();
     }
@@ -241,8 +245,11 @@ export function createRetroPlayer({
       cleanBtn.classList.remove('active', 'ad-paused');
       cleanBtn.classList.add('ext-active');
       cleanBtn.setAttribute('aria-pressed', 'true');
-      cleanBtn.textContent = 'Ext Clean';
-      cleanBtn.title = 'TubeCapsule Embed Cleaner extension is hiding YouTube overlays natively';
+      const isDesktopCleaner = cleanerSource === 'desktop';
+      cleanBtn.textContent = isDesktopCleaner ? 'Native Clean' : 'Ext Clean';
+      cleanBtn.title = isDesktopCleaner
+        ? 'TubeCapsule Desktop is hiding YouTube overlays natively (Skip Ad stays clickable)'
+        : 'TubeCapsule Embed Cleaner is hiding YouTube overlays natively';
       return;
     }
     cleanBtn.classList.remove('ext-active');

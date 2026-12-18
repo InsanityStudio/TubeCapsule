@@ -1,0 +1,49 @@
+name: Build TubeCapsule Desktop (Windows)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "desktop/**"
+      - "web/**"
+      - ".github/workflows/build-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run unit tests and syntax checks
+        run: |
+          node --test web/tests/web.test.js
+          node --test worker/tests/worker.test.js
+          node --test desktop/tests/desktop.test.js
+          npm --prefix desktop run check
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build Windows installer and portable exe
+        working-directory: desktop
+        run: npm run build:win
+
+      - name: Upload Windows .exe artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TubeCapsule-Desktop-Windows
+          path: |
+            desktop/dist/*.exe
+          if-no-files-found: error

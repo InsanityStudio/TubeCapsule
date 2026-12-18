@@ -365,6 +365,38 @@ button {
   background: var(--bg-btn-hover);
 }
 
+.desktop-auth-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desktop-auth-controls[hidden],
+.yt-signout-btn[hidden] {
+  display: none;
+}
+
+.yt-auth-dot {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.yt-auth-btn.signed-in {
+  border-color: #1c9c4a;
+}
+
+.yt-auth-btn.signed-in .yt-auth-dot {
+  color: #1c9c4a;
+}
+
+.yt-signout-btn {
+  color: var(--text-secondary);
+}
+
+.yt-signout-btn:hover {
+  color: var(--accent-red);
+}
+
 /* ---------- Time Capsule Year-Range Bar ---------- */
 .capsule-bar {
   background: var(--bg-surface-alt);
@@ -1021,7 +1053,7 @@ button {
   display: block;
 }
 
-/* Automatically suspend Clean View shield during YouTube ads or when companion extension is active */
+/* Automatically suspend Clean View shield during YouTube ads or when native desktop cleaner is active */
 .retro-player.ad-playing .player-clean-shield,
 .retro-player.ext-cleaner-active .player-clean-shield {
   display: none;
