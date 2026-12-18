@@ -221,10 +221,10 @@ export async function getVideoInnerTube({ videoId, fetchImpl = fetch }) {
   const bestThumb =
     thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${details.videoId}/hqdefault.jpg`;
 
-  const playabilityStatus = data?.playabilityStatus?.status || 'OK';
-  const embeddable =
-    playabilityStatus === 'OK' &&
-    data?.playabilityStatus?.playableInEmbed !== false;
+  // InnerTube often returns playabilityStatus.status = "LOGIN_REQUIRED" to datacenter IPs
+  // even for normal public embeddable videos. Only treat a video as non-embeddable when
+  // playableInEmbed is explicitly false.
+  const embeddable = data?.playabilityStatus?.playableInEmbed !== false;
 
   return {
     source: 'innertube',

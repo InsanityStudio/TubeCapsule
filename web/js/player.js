@@ -405,69 +405,63 @@ export function createRetroPlayer({
 
   window.addEventListener('keydown', onKeyDown);
 
-  // Initialize player or immediately show fallback if metadata indicates embeddable === false
-  if (!embeddable) {
-    showFallback(
-      'Embedding disabled for this video',
-      'The uploader has disabled embedded playback on external sites. You can still watch it directly on YouTube.'
-    );
-  } else {
-    loadYouTubeIframeApi()
-      .then((YT) => {
-        if (destroyed) return;
-        const playerVars = {
-          controls: 0,
-          rel: 0,
-          modestbranding: 1,
-          iv_load_policy: 3,
-          playsinline: 1,
-          disablekb: 1,
-          enablejsapi: 1
-        };
-        if (window.location.origin && window.location.origin.startsWith('http')) {
-          playerVars.origin = window.location.origin;
-        }
+  // Always mount the YouTube IFrame Player in the user's browser and let YouTube's
+  // onError callback (101/150/etc.) trigger the fallback if embedding is truly disabled.
+  loadYouTubeIframeApi()
+    .then((YT) => {
+      if (destroyed) return;
+      const playerVars = {
+        controls: 0,
+        rel: 0,
+        modestbranding: 1,
+        iv_load_policy: 3,
+        playsinline: 1,
+        disablekb: 1,
+        enablejsapi: 1
+      };
+      if (window.location.origin && window.location.origin.startsWith('http')) {
+        playerVars.origin = window.location.origin;
+      }
 
-        ytPlayer = new YT.Player(host, {
-          videoId,
-          playerVars,
-          events: {
-            onReady: (ev) => {
-              if (destroyed) return;
-              ready = true;
-              const d = ev.target.getDuration?.();
-              if (Number.isFinite(d) && d > 0) duration = d;
-              const vol = ev.target.getVolume?.() ?? 100;
-              volumeSlider.value = String(vol);
-              updateVolumeIcons(ev.target.isMuted?.() || false, vol);
-              renderProgress(0, duration, 0);
-              progressTimer = window.setInterval(syncFromPlayer, 250);
-            },
-            onStateChange: (ev) => {
-              if (destroyed) return;
-              const state = ev.data;
-              isPlaying = state === YT.PlayerState.PLAYING;
-              updatePlayIcons();
-              syncFromPlayer();
-            },
-            onError: (ev) => {
-              if (destroyed) return;
-              const msg =
-                EMBED_ERROR_MESSAGES[ev.data] ||
-                `Playback error (code ${ev.data}). This video may restrict embedded playback.`;
-              showFallback('Cannot play video in embedded player', msg);
-            }
+      ytPlayer = new YT.Player(host, {
+        videoId,
+        playerVars,
+        events: {
+          onReady: (ev) => {
+            if (destroyed) return;
+            ready = true;
+            const d = ev.target.getDuration?.();
+            if (Number.isFinite(d) && d > 0) duration = d;
+            const vol = ev.target.getVolume?.() ?? 100;
+            volumeSlider.value = String(vol);
+            updateVolumeIcons(ev.target.isMuted?.() || false, vol);
+            renderProgress(0, duration, 0);
+            progressTimer = window.setInterval(syncFromPlayer, 250);
+          },
+          onStateChange: (ev) => {
+            if (destroyed) return;
+            const state = ev.data;
+            isPlaying = state === YT.PlayerState.PLAYING;
+            updatePlayIcons();
+            syncFromPlayer();
+          },
+          onError: (ev) => {
+            if (destroyed) return;
+            const msg =
+              EMBED_ERROR_MESSAGES[ev.data] ||
+              `Playback error (code ${ev.data}). This video may restrict embedded playback.`;
+            showFallback('Cannot play video in embedded player', msg);
           }
-        });
-      })
-      .catch((err) => {
-        if (destroyed) return;
-        showFallback(
-          'YouTube player could not load',
-          err?.message || 'Unable to load the YouTube IFrame Player API. Open this video directly on YouTube.'
-        );
+        }
       });
-  }
+    })
+    .catch((err) => {
+      if (destroyed) return;
+      showFallback(
+        'YouTube player could not load',
+        err?.message || 'Unable to load the YouTube IFrame Player API. Open this video directly on YouTube.'
+      );
+    });
 
   return {
     seekTo,
