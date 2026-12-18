@@ -22,6 +22,7 @@ const {
   SESSION_PARTITION,
   YOUTUBE_SIGNIN_URL,
   buildCleanChromeUserAgent,
+  buildSignInUserAgent,
   hasYouTubeAuthCookies,
   isGoogleOrYouTubeAuthDomain,
   isPostSignInYouTubeUrl
@@ -39,9 +40,13 @@ app.commandLine.appendSwitch(
 const ALLOWED_WORKER_PORTS = new Set([4173, 5173, 8080]);
 const FRAME_INJECTION_SCRIPT = buildFrameInjectionScript();
 const CLEAN_USER_AGENT = buildCleanChromeUserAgent();
+const SIGNIN_USER_AGENT = buildSignInUserAgent();
+
+app.userAgentFallback = CLEAN_USER_AGENT;
 
 let mainWindow = null;
 let loginWindow = null;
+let loginWebContentsId = null;
 let localServer = null;
 let activeSession = null;
 
@@ -141,7 +146,8 @@ function openYouTubeSignInWindow() {
     });
 
     loginWindow = win;
-    win.webContents.setUserAgent(CLEAN_USER_AGENT);
+    loginWebContentsId = win.webContents.id;
+    win.webContents.setUserAgent(SIGNIN_USER_AGENT);
 
     let closingAfterLogin = false;
 
@@ -171,34 +177,56 @@ function openYouTubeSignInWindow() {
     win.on('closed', async () => {
       if (loginWindow === win) {
         loginWindow = null;
+        loginWebContentsId = null;
       }
       const status = await getAuthStatus();
       broadcastAuthStatus(status);
       resolve(status);
     });
 
-    win.loadURL(YOUTUBE_SIGNIN_URL, { userAgent: CLEAN_USER_AGENT });
+    win.loadURL(YOUTUBE_SIGNIN_URL, { userAgent: SIGNIN_USER_AGENT });
   });
 }
 
 function configureSession(ses, serverOrigin, serverPort) {
   ses.setUserAgent(CLEAN_USER_AGENT);
 
-  // If all preferred Worker-allowlisted ports (4173, 5173, 8080) were busy and
-  // we fell back to an ephemeral port, bridge CORS cleanly for Worker API calls.
-  if (!ALLOWED_WORKER_PORTS.has(serverPort)) {
-    const workerFilter = { urls: ['https://*.workers.dev/*'] };
+  const needsWorkerCorsBridge = !ALLOWED_WORKER_PORTS.has(serverPort);
 
-    ses.webRequest.onBeforeSendHeaders(workerFilter, (details, callback) => {
-      const headers = { ...details.requestHeaders };
+  // Single onBeforeSendHeaders handler so login-window header normalization
+  // and Worker CORS bridging never overwrite each other.
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = { ...details.requestHeaders };
+
+    // Inside the dedicated Sign-In window, use a clean Firefox UA and remove
+    // Chromium Sec-CH-UA client hint headers so Google Sign-In does not block
+    // authentication with "This browser or app may not be secure".
+    if (loginWebContentsId !== null && details.webContentsId === loginWebContentsId) {
+      for (const key of Object.keys(headers)) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith('sec-ch-ua')) {
+          delete headers[key];
+        } else if (lower === 'user-agent') {
+          headers[key] = SIGNIN_USER_AGENT;
+        }
+      }
+    }
+
+    // If all preferred Worker-allowlisted ports (4173, 5173, 8080) were busy and
+    // we fell back to an ephemeral port, bridge CORS cleanly for Worker API calls.
+    if (needsWorkerCorsBridge && details.url.includes('.workers.dev/')) {
       if (headers.Origin === serverOrigin) {
         headers.Origin = 'http://127.0.0.1:4173';
       } else if (headers.origin === serverOrigin) {
         headers.origin = 'http://127.0.0.1:4173';
       }
-      callback({ requestHeaders: headers });
-    });
+    }
 
+    callback({ requestHeaders: headers });
+  });
+
+  if (needsWorkerCorsBridge) {
+    const workerFilter = { urls: ['https://*.workers.dev/*'] };
     ses.webRequest.onHeadersReceived(workerFilter, (details, callback) => {
       const responseHeaders = { ...details.responseHeaders };
       const existingKey = Object.keys(responseHeaders).find(

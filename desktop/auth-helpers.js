@@ -110,6 +110,26 @@ function buildCleanChromeUserAgent(
   return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
 }
 
+/**
+ * Builds a clean Firefox User-Agent specifically for the dedicated Google
+ * Sign-In window. Google rejects Chromium-based embedded browsers (Electron)
+ * that claim to be Chrome without Google Chrome's proprietary Client Hints,
+ * whereas a standard Firefox UA (with Sec-CH-UA headers stripped) signs in
+ * cleanly.
+ *
+ * @param {string} [platform]
+ * @returns {string}
+ */
+function buildSignInUserAgent(platform = process.platform) {
+  if (platform === 'darwin') {
+    return 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:136.0) Gecko/20100101 Firefox/136.0';
+  }
+  if (platform === 'linux') {
+    return 'Mozilla/5.0 (X11; Linux x86_64; rv:136.0) Gecko/20100101 Firefox/136.0';
+  }
+  return 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:136.0) Gecko/20100101 Firefox/136.0';
+}
+
 module.exports = {
   SESSION_PARTITION,
   YOUTUBE_SIGNIN_URL,
@@ -117,5 +137,6 @@ module.exports = {
   hasYouTubeAuthCookies,
   isGoogleOrYouTubeAuthDomain,
   isPostSignInYouTubeUrl,
-  buildCleanChromeUserAgent
+  buildCleanChromeUserAgent,
+  buildSignInUserAgent
 };

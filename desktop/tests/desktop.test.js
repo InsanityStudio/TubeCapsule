@@ -14,6 +14,7 @@ const {
 const {
   SESSION_PARTITION,
   buildCleanChromeUserAgent,
+  buildSignInUserAgent,
   hasYouTubeAuthCookies,
   isGoogleOrYouTubeAuthDomain,
   isPostSignInYouTubeUrl
@@ -108,6 +109,11 @@ test('YouTube auth cookie and session helpers behave accurately', () => {
   assert.ok(uaWin.includes('Chrome/135.0.0.0'));
   assert.equal(uaMac.includes('Electron'), false);
   assert.ok(uaMac.includes('Macintosh'));
+
+  const signInUa = buildSignInUserAgent('win32');
+  assert.equal(signInUa.includes('Electron'), false);
+  assert.equal(signInUa.includes('Chrome'), false);
+  assert.ok(signInUa.includes('Firefox/'));
 });
 
 test('static-server blocks path traversal and serves web/ files over 127.0.0.1', async () => {
