@@ -282,6 +282,7 @@ ytd-merch-shelf-renderer,
   pointer-events: none !important;
 }
 
+/* Clear transform/contain on ancestors so #movie_player can cleanly fill 100vw x 100vh */
 ytd-app,
 #content,
 #page-manager,
@@ -294,15 +295,20 @@ ytd-watch-flexy,
 #player-container-inner,
 #player-container,
 #ytd-player,
-#container.ytd-player,
+#container.ytd-player {
+  transform: none !important;
+  contain: none !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+/* Single fixed full-bleed player container */
 #movie_player,
 .html5-video-player {
   position: fixed !important;
   inset: 0 !important;
   top: 0 !important;
   left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
   min-width: 100vw !important;
@@ -311,30 +317,29 @@ ytd-watch-flexy,
   max-height: 100vh !important;
   margin: 0 !important;
   padding: 0 !important;
-  transform: none !important;
-  contain: none !important;
+  z-index: 2147483640 !important;
   background: #000000 !important;
 }
 
-#movie_player,
-.html5-video-player {
-  z-index: 2147483640 !important;
+.html5-video-container {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
 }
 
-.html5-video-container,
 video.html5-main-video {
-  position: fixed !important;
+  position: absolute !important;
   inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  min-width: 100vw !important;
-  min-height: 100vh !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
   max-width: none !important;
   max-height: none !important;
   left: 0 !important;
   top: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
   transform: none !important;
   object-fit: contain !important;
 }
