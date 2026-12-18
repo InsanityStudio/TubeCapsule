@@ -13,50 +13,75 @@ const STYLE_ID = 'tubecapsule-embed-cleaner-css';
 const EMBED_CLEANER_CSS = `
 /* Hide forced top bar (video title, channel avatar, Watch Later, Share) */
 .ytp-chrome-top,
+.ytp-chrome-top-buttons,
 .ytp-gradient-top,
 .ytp-title,
+.ytp-title-text,
+.ytp-title-link,
 .ytp-title-channel,
+.ytp-title-channel-logo,
+.ytp-title-channel-name,
 .ytp-watch-later-button,
 .ytp-share-button,
 .ytp-copylink-button,
-.ytp-show-cards-title {
+.ytp-show-cards-title,
+button[aria-label*="Watch later" i],
+button[aria-label*="Share" i],
+button[title*="Watch later" i],
+button[title*="Share" i] {
   display: none !important;
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
-/* Hide forced "More videos" shelf when paused */
+/* Hide forced "More videos" shelf when paused and endscreen recommendations */
 .ytp-pause-overlay,
 .ytp-pause-overlay-container,
-.ytp-scroll-min {
+.ytp-scroll-min,
+.ytp-endscreen-content,
+.html5-endscreen {
   display: none !important;
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
-/* Hide YouTube watermark, branding logo, and end-screen cards */
+/* Hide YouTube watermark, branding logo, info cards, and end-screen cards */
 .ytp-watermark,
 .ytp-youtube-button,
 .branding-img-container,
 .iv-branding,
 .ytp-cards-teaser,
-.ytp-ce-element {
+.ytp-ce-element,
+.ytp-suggested-action {
   display: none !important;
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
-/* Hide bottom-left "Watch on YouTube" / share pills in newer embed chrome */
+/* Hide bottom "Watch on YouTube" / share / overflow pills in newer embed chrome */
 .ytp-impression-link,
+.ytp-impression-link-content,
 .ytp-share-panel,
-.ytp-overflow-button {
+.ytp-overflow-button,
+a.ytp-impression-link,
+a[aria-label*="Watch on YouTube" i],
+.html5-video-player a[href*="youtube.com/watch"] {
   display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* Hide YouTube's built-in bottom control chrome (TubeCapsule provides its own retro bar) */
 .ytp-chrome-bottom,
 .ytp-gradient-bottom {
   display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 `;
 
@@ -106,7 +131,33 @@ function buildFrameInjectionScript() {
   var STYLE_ID = ${styleIdJson};
   var CSS_RULES = ${cssJson};
 
+  function findPageNonce() {
+    try {
+      var el = document.querySelector('style[nonce], script[nonce]');
+      return el ? (el.nonce || el.getAttribute('nonce') || '') : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function injectAdoptedSheet() {
+    try {
+      if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
+        if (!window.__tubecapsuleCleanerSheet) {
+          var sheet = new CSSStyleSheet();
+          sheet.replaceSync(CSS_RULES);
+          window.__tubecapsuleCleanerSheet = sheet;
+          document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
+        }
+      }
+    } catch (_) {
+      // ignore if adoptedStyleSheets is restricted
+    }
+  }
+
   function injectStyle() {
+    injectAdoptedSheet();
+
     var existing = document.getElementById(STYLE_ID);
     if (existing) {
       if (existing.textContent !== CSS_RULES) {
@@ -116,6 +167,10 @@ function buildFrameInjectionScript() {
     }
     var style = document.createElement('style');
     style.id = STYLE_ID;
+    var nonce = findPageNonce();
+    if (nonce) {
+      style.setAttribute('nonce', nonce);
+    }
     style.textContent = CSS_RULES;
     (document.head || document.documentElement).appendChild(style);
   }
@@ -132,6 +187,22 @@ function buildFrameInjectionScript() {
 
   injectStyle();
   notifyParent();
+
+  if (!window.__tubecapsuleCleanerObserver && typeof MutationObserver === 'function') {
+    try {
+      window.__tubecapsuleCleanerObserver = new MutationObserver(function () {
+        if (!document.getElementById(STYLE_ID)) {
+          injectStyle();
+        }
+      });
+      window.__tubecapsuleCleanerObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true
+      });
+    } catch (_) {
+      // ignore observer errors
+    }
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
