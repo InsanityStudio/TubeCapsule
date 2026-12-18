@@ -27,7 +27,12 @@ const {
   isGoogleOrYouTubeAuthDomain,
   isPostSignInYouTubeUrl
 } = require('./auth-helpers');
-const { buildFrameInjectionScript, isYouTubeEmbedUrl } = require('./embed-cleaner');
+const {
+  WATCH_FALLBACK_CSS,
+  buildFrameInjectionScript,
+  isYouTubeEmbedUrl,
+  isYouTubeWatchUrl
+} = require('./embed-cleaner');
 const { resolveWebDir, startStaticServer } = require('./static-server');
 
 // Allow YouTube/Google session cookies inside cross-site youtube.com/embed/* iframes
@@ -50,6 +55,7 @@ app.userAgentFallback = CLEAN_USER_AGENT;
 let mainWindow = null;
 let loginWindow = null;
 let loginWebContentsId = null;
+let activeFallbackWebContents = null;
 let localServer = null;
 let activeSession = null;
 
@@ -337,12 +343,25 @@ async function createMainWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webviewTag: true
     }
   });
 
   mainWindow.webContents.setUserAgent(CLEAN_USER_AGENT);
   attachEmbedCleaner(mainWindow.webContents);
+
+  // Strictly lock <webview> attachments to YouTube watch URLs using our shared session
+  mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    if (!isYouTubeWatchUrl(params.src)) {
+      event.preventDefault();
+      return;
+    }
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.partition = SESSION_PARTITION;
+  });
 
   // Open target="_blank" links (such as "Open on YouTube") in the default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -359,12 +378,117 @@ async function createMainWindow() {
   await mainWindow.loadURL(localServer.origin);
 }
 
+async function runFallbackVideoCommand(cmd, value) {
+  if (!activeFallbackWebContents || activeFallbackWebContents.isDestroyed()) {
+    return { ready: false };
+  }
+  const safeCmd = String(cmd || 'getState');
+  const safeVal = Number.isFinite(Number(value)) ? Number(value) : 0;
+
+  const script = `(function () {
+    var v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+    if (!v) return { ready: false };
+    var cmd = ${JSON.stringify(safeCmd)};
+    var val = ${JSON.stringify(safeVal)};
+
+    if (cmd === 'play') {
+      v.play().catch(function () {});
+    } else if (cmd === 'pause') {
+      v.pause();
+    } else if (cmd === 'togglePlay') {
+      if (v.paused) { v.play().catch(function () {}); } else { v.pause(); }
+    } else if (cmd === 'seek') {
+      var dur = Number.isFinite(v.duration) ? v.duration : val;
+      v.currentTime = Math.min(Math.max(0, val), dur || val);
+    } else if (cmd === 'setVolume') {
+      var norm = Math.min(1, Math.max(0, val / 100));
+      v.volume = norm;
+      if (norm > 0 && v.muted) v.muted = false;
+    } else if (cmd === 'mute') {
+      v.muted = true;
+    } else if (cmd === 'unmute') {
+      v.muted = false;
+    } else if (cmd === 'setRate') {
+      if (val >= 0.25 && val <= 4) v.playbackRate = val;
+    }
+
+    var duration = Number.isFinite(v.duration) ? v.duration : 0;
+    var currentTime = Number.isFinite(v.currentTime) ? v.currentTime : 0;
+    var loadedFraction = 0;
+    try {
+      if (duration > 0 && v.buffered && v.buffered.length > 0) {
+        loadedFraction = Math.min(1, v.buffered.end(v.buffered.length - 1) / duration);
+      }
+    } catch (_) {}
+
+    var playerEl = document.querySelector('#movie_player, .html5-video-player');
+    var isAd = Boolean(playerEl && playerEl.classList.contains('ad-showing'));
+
+    return {
+      ready: true,
+      playing: !v.paused && !v.ended,
+      currentTime: currentTime,
+      duration: duration,
+      volume: Math.round((Number.isFinite(v.volume) ? v.volume : 1) * 100),
+      muted: Boolean(v.muted),
+      loadedFraction: loadedFraction,
+      isAd: isAd
+    };
+  })();`;
+
+  try {
+    return await activeFallbackWebContents.executeJavaScript(script, true);
+  } catch {
+    return { ready: false };
+  }
+}
+
+function attachWatchFallbackLifecycle() {
+  app.on('web-contents-created', (_event, contents) => {
+    if (contents.getType() !== 'webview') return;
+
+    activeFallbackWebContents = contents;
+    contents.setUserAgent(CLEAN_USER_AGENT);
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+    function cleanWatchView() {
+      if (contents.isDestroyed()) return;
+      if (!isYouTubeWatchUrl(contents.getURL())) return;
+      contents.insertCSS(WATCH_FALLBACK_CSS).catch(() => {});
+      contents
+        .executeJavaScript(
+          `(function () {
+            var v = document.querySelector('video.html5-main-video') || document.querySelector('video');
+            if (v && v.paused) { v.play().catch(function () {}); }
+          })();`,
+          true
+        )
+        .catch(() => {});
+    }
+
+    contents.on('dom-ready', cleanWatchView);
+    contents.on('did-navigate', cleanWatchView);
+    contents.on('did-finish-load', cleanWatchView);
+    contents.on('destroyed', () => {
+      if (activeFallbackWebContents === contents) {
+        activeFallbackWebContents = null;
+      }
+    });
+  });
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('desktop:get-auth-status', async () => getAuthStatus());
 
   ipcMain.handle('desktop:sign-in', async () => openYouTubeSignInWindow());
 
   ipcMain.handle('desktop:sign-out', async () => clearYouTubeAuthSession());
+
+  ipcMain.handle('desktop:fallback-cmd', async (_event, payload) => {
+    const cmd = payload && typeof payload === 'object' ? payload.cmd : 'getState';
+    const value = payload && typeof payload === 'object' ? payload.value : 0;
+    return runFallbackVideoCommand(cmd, value);
+  });
 
   ipcMain.handle('desktop:open-external', async (_event, url) => {
     if (isSafeExternalUrl(url)) {
@@ -386,6 +510,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(async () => {
     buildAppMenu();
+    attachWatchFallbackLifecycle();
     registerIpcHandlers();
     await createMainWindow();
 

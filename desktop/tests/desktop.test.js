@@ -8,8 +8,10 @@ const path = require('node:path');
 const {
   EMBED_CLEANER_CSS,
   STYLE_ID,
+  WATCH_FALLBACK_CSS,
   buildFrameInjectionScript,
-  isYouTubeEmbedUrl
+  isYouTubeEmbedUrl,
+  isYouTubeWatchUrl
 } = require('../embed-cleaner');
 const {
   SESSION_PARTITION,
@@ -36,6 +38,14 @@ test('isYouTubeEmbedUrl matches youtube.com and youtube-nocookie.com embed frame
   assert.equal(isYouTubeEmbedUrl('https://accounts.google.com/ServiceLogin'), false);
   assert.equal(isYouTubeEmbedUrl('javascript:alert(1)'), false);
   assert.equal(isYouTubeEmbedUrl(''), false);
+
+  assert.equal(isYouTubeWatchUrl('https://www.youtube.com/watch?v=-rey3m8SWQI'), true);
+  assert.equal(isYouTubeWatchUrl('https://youtube.com/watch?v=jNQXAC9IVRw'), true);
+  assert.equal(isYouTubeWatchUrl('https://www.youtube.com/embed/jNQXAC9IVRw'), false);
+  assert.equal(isYouTubeWatchUrl('https://evil-youtube.com/watch?v=jNQXAC9IVRw'), false);
+  assert.equal(isYouTubeWatchUrl('https://www.youtube.com/watch'), false);
+  assert.ok(WATCH_FALLBACK_CSS.includes('#movie_player'));
+  assert.ok(WATCH_FALLBACK_CSS.includes('#masthead-container'));
 });
 
 test('EMBED_CLEANER_CSS hides forced overlays without hiding Skip Ad controls', () => {

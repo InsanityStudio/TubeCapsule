@@ -12,6 +12,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('tubeCapsuleDesktop', {
   isDesktop: true,
+  hasWatchFallback: true,
   platform: process.platform,
 
   getAuthStatus() {
@@ -24,6 +25,10 @@ contextBridge.exposeInMainWorld('tubeCapsuleDesktop', {
 
   signOut() {
     return ipcRenderer.invoke('desktop:sign-out');
+  },
+
+  fallbackCommand(cmd, value = 0) {
+    return ipcRenderer.invoke('desktop:fallback-cmd', { cmd, value });
   },
 
   openExternal(url) {

@@ -200,10 +200,20 @@ export function createRetroPlayer({
   let isAdPlaying = false;
   let extCleanerActive = false;
   let cleanerSource = 'extension';
+  let fallbackMode = false;
+  let fallbackMuted = false;
+  let fallbackSyncInFlight = false;
   let isDraggingScrubber = false;
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
   let progressTimer = null;
+
+  const desktopApi =
+    typeof window !== 'undefined' &&
+    window.tubeCapsuleDesktop &&
+    window.tubeCapsuleDesktop.hasWatchFallback
+      ? window.tubeCapsuleDesktop
+      : null;
 
   function onCleanerMessage(e) {
     if (destroyed) return;
@@ -245,6 +255,12 @@ export function createRetroPlayer({
       cleanBtn.classList.remove('active', 'ad-paused');
       cleanBtn.classList.add('ext-active');
       cleanBtn.setAttribute('aria-pressed', 'true');
+      if (cleanerSource === 'watch-fallback') {
+        cleanBtn.textContent = 'Watch Mode';
+        cleanBtn.title =
+          'Playing via TubeCapsule Desktop Watch Mode (embed-restricted video automatically unlocked)';
+        return;
+      }
       const isDesktopCleaner = cleanerSource === 'desktop';
       cleanBtn.textContent = isDesktopCleaner ? 'Native Clean' : 'Ext Clean';
       cleanBtn.title = isDesktopCleaner
@@ -310,8 +326,70 @@ export function createRetroPlayer({
     timeDisplay.textContent = `${formatDuration(safeCur)} / ${formatDuration(safeDur)}`;
   }
 
+  function applyFallbackState(state) {
+    if (!state || !state.ready || destroyed) return;
+    if (Number.isFinite(state.duration) && state.duration > 0) {
+      duration = state.duration;
+    }
+    if (!isDraggingScrubber && Number.isFinite(state.currentTime)) {
+      currentTime = state.currentTime;
+    }
+    isPlaying = Boolean(state.playing);
+    fallbackMuted = Boolean(state.muted);
+    if (Number.isFinite(state.volume)) {
+      volumeSlider.value = String(state.volume);
+    }
+    updatePlayIcons();
+    updateVolumeIcons(fallbackMuted, Number(volumeSlider.value) || 0);
+    renderProgress(currentTime, duration, state.loadedFraction || 0);
+  }
+
+  function activateDesktopWatchFallback() {
+    if (!desktopApi || fallbackMode || destroyed) return false;
+    fallbackMode = true;
+    ready = true;
+    extCleanerActive = true;
+    cleanerSource = 'watch-fallback';
+    fallbackOverlay.hidden = true;
+    root.classList.add('ext-cleaner-active');
+    updateCleanButtonUi();
+
+    if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+      try {
+        ytPlayer.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    ytPlayer = null;
+    window.clearInterval(progressTimer);
+
+    host.innerHTML = '';
+    const webview = document.createElement('webview');
+    webview.className = 'player-fallback-webview';
+    webview.setAttribute('partition', 'persist:tubecapsule');
+    webview.setAttribute('src', youtubeWatchUrl);
+    host.appendChild(webview);
+
+    progressTimer = window.setInterval(syncFromPlayer, 350);
+    return true;
+  }
+
   function syncFromPlayer() {
-    if (!ytPlayer || !ready || destroyed) return;
+    if (destroyed) return;
+    if (fallbackMode && desktopApi) {
+      if (fallbackSyncInFlight) return;
+      fallbackSyncInFlight = true;
+      desktopApi
+        .fallbackCommand('getState')
+        .then(applyFallbackState)
+        .catch(() => {})
+        .finally(() => {
+          fallbackSyncInFlight = false;
+        });
+      return;
+    }
+    if (!ytPlayer || !ready) return;
     updateAdState();
     try {
       const d = ytPlayer.getDuration();
@@ -328,6 +406,10 @@ export function createRetroPlayer({
   }
 
   function togglePlayPause() {
+    if (fallbackMode && desktopApi) {
+      desktopApi.fallbackCommand('togglePlay').then(applyFallbackState).catch(() => {});
+      return;
+    }
     if (!ytPlayer || !ready) return;
     const state = ytPlayer.getPlayerState();
     if (state === window.YT.PlayerState.PLAYING) {
@@ -338,15 +420,28 @@ export function createRetroPlayer({
   }
 
   function seekTo(seconds) {
-    if (!ytPlayer || !ready) return;
     const maxSec = duration > 0 ? duration : seconds;
     const clamped = Math.min(Math.max(0, seconds), maxSec);
+    if (fallbackMode && desktopApi) {
+      currentTime = clamped;
+      renderProgress(clamped, duration, 0);
+      desktopApi.fallbackCommand('seek', clamped).then(applyFallbackState).catch(() => {});
+      return;
+    }
+    if (!ytPlayer || !ready) return;
     currentTime = clamped;
     ytPlayer.seekTo(clamped, true);
     renderProgress(clamped, duration, ytPlayer.getVideoLoadedFraction?.() || 0);
   }
 
   function toggleMute() {
+    if (fallbackMode && desktopApi) {
+      desktopApi
+        .fallbackCommand(fallbackMuted ? 'unmute' : 'mute')
+        .then(applyFallbackState)
+        .catch(() => {});
+      return;
+    }
     if (!ytPlayer || !ready) return;
     if (ytPlayer.isMuted()) {
       ytPlayer.unMute();
@@ -360,8 +455,14 @@ export function createRetroPlayer({
   }
 
   function setVolume(vol) {
-    if (!ytPlayer || !ready) return;
     const clamped = Math.min(100, Math.max(0, Math.round(vol)));
+    if (fallbackMode && desktopApi) {
+      volumeSlider.value = String(clamped);
+      updateVolumeIcons(clamped === 0, clamped);
+      desktopApi.fallbackCommand('setVolume', clamped).then(applyFallbackState).catch(() => {});
+      return;
+    }
+    if (!ytPlayer || !ready) return;
     ytPlayer.setVolume(clamped);
     if (clamped > 0 && ytPlayer.isMuted()) {
       ytPlayer.unMute();
@@ -371,12 +472,16 @@ export function createRetroPlayer({
   }
 
   function setPlaybackRate(rate) {
-    if (!ytPlayer || !ready) return;
     const numeric = Number.parseFloat(rate);
-    if (Number.isFinite(numeric)) {
-      ytPlayer.setPlaybackRate(numeric);
+    if (!Number.isFinite(numeric)) return;
+    if (fallbackMode && desktopApi) {
       speedSelect.value = String(numeric);
+      desktopApi.fallbackCommand('setRate', numeric).then(applyFallbackState).catch(() => {});
+      return;
     }
+    if (!ytPlayer || !ready) return;
+    ytPlayer.setPlaybackRate(numeric);
+    speedSelect.value = String(numeric);
   }
 
   function toggleFullscreen() {
@@ -582,6 +687,11 @@ export function createRetroPlayer({
           },
           onError: (ev) => {
             if (destroyed) return;
+            // On TubeCapsule Desktop, automatically play embed-restricted videos
+            // (error 101/150/5) inside the full-bleed native Watch Mode fallback.
+            if ((ev.data === 101 || ev.data === 150 || ev.data === 5) && activateDesktopWatchFallback()) {
+              return;
+            }
             const msg =
               EMBED_ERROR_MESSAGES[ev.data] ||
               `Playback error (code ${ev.data}). This video may restrict embedded playback.`;

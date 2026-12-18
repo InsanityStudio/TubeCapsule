@@ -220,10 +220,101 @@ function buildFrameInjectionScript() {
 })();`;
 }
 
+const ALLOWED_WATCH_HOSTS = new Set([
+  'www.youtube.com',
+  'youtube.com',
+  'm.youtube.com'
+]);
+
+/**
+ * Checks whether a URL is a YouTube watch page (used for the desktop fallback
+ * webview when a video owner disables /embed/ playback with error 101/150).
+ *
+ * @param {string} rawUrl
+ * @returns {boolean}
+ */
+function isYouTubeWatchUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return ALLOWED_WATCH_HOSTS.has(host) && parsed.pathname === '/watch' && parsed.searchParams.has('v');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * CSS injected into the desktop fallback youtube.com/watch webview via
+ * webContents.insertCSS. Hides all YouTube page chrome and stretches the
+ * video player full-bleed inside TubeCapsule's 16:9 stage while keeping
+ * Skip Ad buttons clickable.
+ */
+const WATCH_FALLBACK_CSS = `
+html,
+body {
+  overflow: hidden !important;
+  background: #000000 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+#masthead-container,
+ytd-masthead,
+#secondary,
+#below,
+#comments,
+#guide,
+tp-yt-app-drawer,
+ytd-mini-guide-renderer,
+ytd-popup-container,
+ytd-merch-shelf-renderer,
+#chat-container,
+#panels,
+#related {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#movie_player,
+.html5-video-player {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  z-index: 2147483640 !important;
+  background: #000000 !important;
+}
+
+.html5-video-container,
+video.html5-main-video {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  left: 0 !important;
+  top: 0 !important;
+  object-fit: contain !important;
+}
+
+${EMBED_CLEANER_CSS}
+`;
+
 module.exports = {
   STYLE_ID,
   EMBED_CLEANER_CSS,
+  WATCH_FALLBACK_CSS,
   ALLOWED_EMBED_HOSTS,
+  ALLOWED_WATCH_HOSTS,
   isYouTubeEmbedUrl,
+  isYouTubeWatchUrl,
   buildFrameInjectionScript
 };
