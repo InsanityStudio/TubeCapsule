@@ -1,0 +1,21 @@
+name = "tubecapsule-worker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Comma-separated list of allowed browser origins for CORS.
+# Replace https://insanitystudio.github.io with your GitHub Pages origin or custom domain.
+ALLOWED_ORIGINS = "https://insanitystudio.github.io,http://localhost:8080,http://127.0.0.1:8080,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173,http://127.0.0.1:5173"
+
+# Backend mode:
+# - "auto": uses YouTube Data API v3 when YOUTUBE_API_KEY secret is set, else falls back to InnerTube
+# - "youtube_api": requires YOUTUBE_API_KEY secret (YouTube Data API v3)
+# - "innertube": uses YouTube InnerTube (youtubei/v1/search & youtubei/v1/player)
+API_MODE = "auto"
+
+# Edge cache TTLs in seconds
+CACHE_TTL_SEARCH = "900"
+CACHE_TTL_VIDEO = "3600"
+
+# Configure the secret in production with:
+#   npx wrangler secret put YOUTUBE_API_KEY

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Redirecting — TubeCapsule</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var videoId = params.get('v');
+        var path = window.location.pathname;
+        // Strip trailing /watch or /watch/ so GitHub Pages subpath (e.g. /TubeCapsule/) is preserved
+        var basePath = path.replace(/\/watch\/?$/i, '/');
+        if (!basePath.endsWith('/')) {
+          basePath = basePath.replace(/\/[^/]*$/, '/');
+        }
+        if (videoId && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+          window.location.replace(basePath + '#/watch/' + encodeURIComponent(videoId));
+        } else {
+          window.location.replace(basePath + '#/');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to TubeCapsule&hellip;</p>
+  </body>
+</html>

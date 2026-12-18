@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ERA_PRESETS,
+  buildDateBounds,
+  buildFilteredQuery,
+  formatDuration,
+  formatExactDate,
+  formatRelativeDateFull,
+  formatViewsUppercase,
+  normalizeYearRange
+} from '../js/date-utils.js';
+import {
+  buildFavoritesHash,
+  buildHistoryHash,
+  buildHomeHash,
+  buildSearchHash,
+  buildWatchHash,
+  parseRoute
+} from '../js/router.js';
+import { getDemoVideoById, searchDemoCatalog } from '../js/mock-data.js';
+
+test('Classic uppercase view formatting matches YouTube style', () => {
+  assert.equal(formatViewsUppercase(7900000), '7.9M views');
+  assert.equal(formatViewsUppercase(1620000000), '1.6B views');
+  assert.equal(formatViewsUppercase(420000), '420K views');
+  assert.equal(formatViewsUppercase(1000), '1K views');
+  assert.equal(formatViewsUppercase(845), '845 views');
+  assert.equal(formatViewsUppercase(1), '1 view');
+});
+
+test('Full-word relative dates and exact dates format cleanly', () => {
+  const fixedNow = new Date('2026-12-18T12:00:00Z');
+  assert.equal(formatRelativeDateFull('2015-06-01T00:00:00Z', fixedNow), '11 years ago');
+  assert.equal(formatRelativeDateFull('2025-11-01T00:00:00Z', fixedNow), '1 year ago');
+  assert.equal(formatRelativeDateFull('2026-09-01T00:00:00Z', fixedNow), '3 months ago');
+  assert.equal(formatRelativeDateFull('2026-12-16T12:00:00Z', fixedNow), '2 days ago');
+  assert.equal(formatExactDate('2009-10-25T06:57:33Z'), 'Oct 25, 2009');
+});
+
+test('Year range presets and query formatting', () => {
+  assert.equal(ERA_PRESETS.length, 4);
+  assert.deepEqual(normalizeYearRange(2019, 2015, 2026), { startYear: 2015, endYear: 2019 });
+  assert.equal(
+    buildFilteredQuery('skyrim', 2010, 2014, 2026),
+    'skyrim after:2010-01-01 before:2014-12-31'
+  );
+  assert.equal(buildDateBounds(2005, 2009, 2026).dateFilterClause, 'after:2005-01-01 before:2009-12-31');
+  assert.equal(formatDuration(596), '9:56');
+});
+
+test('Hash router handles GitHub Pages subpath routes and ?v= fallback without 404s', () => {
+  assert.deepEqual(parseRoute('', ''), { name: 'home' });
+  assert.deepEqual(parseRoute(buildHomeHash(), ''), { name: 'home' });
+  assert.deepEqual(parseRoute(buildWatchHash('jNQXAC9IVRw'), ''), {
+    name: 'watch',
+    videoId: 'jNQXAC9IVRw'
+  });
+  assert.deepEqual(parseRoute('#/watch?v=dQw4w9WgXcQ', ''), {
+    name: 'watch',
+    videoId: 'dQw4w9WgXcQ'
+  });
+  // Direct query fallback e.g. /TubeCapsule/?v=jNQXAC9IVRw
+  assert.deepEqual(parseRoute('', '?v=jNQXAC9IVRw'), {
+    name: 'watch',
+    videoId: 'jNQXAC9IVRw'
+  });
+  assert.deepEqual(parseRoute('#/watch/notvalid', ''), {
+    name: 'watch',
+    videoId: 'notvalid',
+    invalid: true
+  });
+  assert.deepEqual(parseRoute(buildSearchHash('minecraft', true), ''), {
+    name: 'search',
+    query: 'minecraft',
+    shorts: true
+  });
+  assert.deepEqual(parseRoute(buildFavoritesHash(), ''), { name: 'favorites' });
+  assert.deepEqual(parseRoute(buildHistoryHash(), ''), { name: 'history' });
+});
+
+test('Demo Mode catalog filters strictly by year range, topic, query, and shorts (<4 min)', () => {
+  const early = searchDemoCatalog({ startYear: 2005, endYear: 2009, limit: 50 });
+  assert.ok(early.videos.length > 0);
+  for (const v of early.videos) {
+    const yr = new Date(v.publishedAt).getUTCFullYear();
+    assert.ok(yr >= 2005 && yr <= 2009, `Expected year in 2005-2009, got ${yr}`);
+  }
+
+  const shortsOnly = searchDemoCatalog({
+    startYear: 2005,
+    endYear: 2026,
+    shorts: true,
+    limit: 50
+  });
+  assert.ok(shortsOnly.videos.length > 0);
+  for (const v of shortsOnly.videos) {
+    assert.ok(v.durationSeconds < 240, `Expected < 240s, got ${v.durationSeconds}`);
+  }
+
+  const gaming = searchDemoCatalog({
+    topic: 'Gaming',
+    startYear: 2010,
+    endYear: 2014,
+    limit: 20
+  });
+  assert.ok(gaming.videos.length > 0);
+
+  const page1 = searchDemoCatalog({ startYear: 2005, endYear: 2026, limit: 5, offset: 0 });
+  assert.equal(page1.videos.length, 5);
+  assert.equal(page1.continuation, '5');
+
+  const zoo = getDemoVideoById('jNQXAC9IVRw');
+  assert.equal(zoo?.title, 'Me at the zoo');
+});

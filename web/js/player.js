@@ -1,0 +1,539 @@
+/**
+ * Custom Retro YouTube Player powered by the YouTube IFrame Player API.
+ * Features custom retro control chrome, buffer progress, hover seek tooltip,
+ * playback speed, volume/mute, theater mode, fullscreen, keyboard shortcuts,
+ * and clean fallback UI when embedding is disabled or blocked.
+ */
+
+import { formatDuration } from './date-utils.js';
+
+let ytApiPromise = null;
+
+function loadYouTubeIframeApi() {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('No window context'));
+  }
+  if (window.YT && typeof window.YT.Player === 'function') {
+    return Promise.resolve(window.YT);
+  }
+  if (ytApiPromise) {
+    return ytApiPromise;
+  }
+
+  ytApiPromise = new Promise((resolve, reject) => {
+    const timeoutId = window.setTimeout(() => {
+      reject(new Error('Timed out loading YouTube IFrame Player API.'));
+    }, 10000);
+
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      window.clearTimeout(timeoutId);
+      if (typeof prevReady === 'function') {
+        try {
+          prevReady();
+        } catch {
+          // ignore
+        }
+      }
+      resolve(window.YT);
+    };
+
+    const existing = document.querySelector('script[src*="youtube.com/iframe_api"]');
+    if (!existing) {
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      script.onerror = () => {
+        window.clearTimeout(timeoutId);
+        reject(new Error('Failed to load YouTube IFrame Player API script.'));
+      };
+      document.head.appendChild(script);
+    }
+  });
+
+  return ytApiPromise;
+}
+
+const EMBED_ERROR_MESSAGES = {
+  2: 'Invalid video ID parameter.',
+  5: 'This video cannot be played in the HTML5 embedded player.',
+  100: 'This video is private, removed, or unavailable on YouTube.',
+  101: 'Embedding has been disabled by the video owner.',
+  150: 'Embedding has been disabled by the video owner.'
+};
+
+export function createRetroPlayer({
+  container,
+  videoId,
+  embeddable = true,
+  fallbackDuration = 0,
+  onToggleTheater = () => {}
+}) {
+  const youtubeWatchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+
+  container.innerHTML = `
+    <div class="retro-player" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
+      <div class="player-iframe-host" id="yt-iframe-host"></div>
+
+      <div class="player-click-shield" id="player-click-shield" title="Click to play/pause, double-click for fullscreen">
+        <span class="player-center-btn" id="player-center-btn" aria-hidden="true">&#9654;</span>
+      </div>
+
+      <div class="player-fallback-overlay" id="player-fallback-overlay" hidden>
+        <h3 class="player-fallback-title" id="player-fallback-title">Embedded playback unavailable</h3>
+        <p class="player-fallback-msg" id="player-fallback-msg">
+          This video cannot be played inside an embedded player.
+        </p>
+        <a
+          class="player-fallback-cta"
+          href="${youtubeWatchUrl}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open on YouTube &#8599;
+        </a>
+      </div>
+
+      <div class="retro-controls" id="retro-controls">
+        <div
+          class="scrubber-wrap"
+          id="scrubber-wrap"
+          role="slider"
+          aria-label="Seek video"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          tabindex="0"
+        >
+          <div class="scrubber-tooltip" id="scrubber-tooltip">0:00</div>
+          <div class="scrubber-track">
+            <div class="scrubber-buffer" id="scrubber-buffer"></div>
+            <div class="scrubber-played" id="scrubber-played"></div>
+            <div class="scrubber-thumb" id="scrubber-thumb"></div>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="controls-left">
+            <button type="button" class="ctrl-btn" id="ctrl-play" title="Play / Pause (Space or K)" aria-label="Play">&#9654;</button>
+            <div class="volume-group">
+              <button type="button" class="ctrl-btn" id="ctrl-mute" title="Mute / Unmute (M)" aria-label="Mute">&#128266;</button>
+              <input
+                type="range"
+                class="volume-slider"
+                id="ctrl-volume"
+                min="0"
+                max="100"
+                value="100"
+                aria-label="Volume"
+              />
+            </div>
+            <span class="time-display" id="ctrl-time">0:00 / ${formatDuration(fallbackDuration)}</span>
+          </div>
+
+          <div class="controls-right">
+            <label for="ctrl-speed" class="sr-only">Playback speed</label>
+            <select class="speed-select" id="ctrl-speed" title="Playback speed (< / >)">
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="0.75">0.75x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.25">1.25x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+            <button type="button" class="ctrl-btn" id="ctrl-theater" title="Theater mode (T)" aria-label="Toggle theater mode">&#9645;</button>
+            <button type="button" class="ctrl-btn" id="ctrl-fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen">&#x26F6;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const root = container.querySelector('#retro-player-root');
+  const host = container.querySelector('#yt-iframe-host');
+  const clickShield = container.querySelector('#player-click-shield');
+  const centerBtn = container.querySelector('#player-center-btn');
+  const fallbackOverlay = container.querySelector('#player-fallback-overlay');
+  const fallbackTitle = container.querySelector('#player-fallback-title');
+  const fallbackMsg = container.querySelector('#player-fallback-msg');
+
+  const scrubberWrap = container.querySelector('#scrubber-wrap');
+  const scrubberBuffer = container.querySelector('#scrubber-buffer');
+  const scrubberPlayed = container.querySelector('#scrubber-played');
+  const scrubberThumb = container.querySelector('#scrubber-thumb');
+  const scrubberTooltip = container.querySelector('#scrubber-tooltip');
+
+  const playBtn = container.querySelector('#ctrl-play');
+  const muteBtn = container.querySelector('#ctrl-mute');
+  const volumeSlider = container.querySelector('#ctrl-volume');
+  const timeDisplay = container.querySelector('#ctrl-time');
+  const speedSelect = container.querySelector('#ctrl-speed');
+  const theaterBtn = container.querySelector('#ctrl-theater');
+  const fullscreenBtn = container.querySelector('#ctrl-fullscreen');
+
+  let ytPlayer = null;
+  let ready = false;
+  let destroyed = false;
+  let isPlaying = false;
+  let isDraggingScrubber = false;
+  let duration = Number(fallbackDuration) || 0;
+  let currentTime = 0;
+  let progressTimer = null;
+  let hideControlsTimer = null;
+  let clickTimeout = null;
+
+  function showFallback(title, message) {
+    fallbackTitle.textContent = title;
+    fallbackMsg.textContent = message;
+    fallbackOverlay.hidden = false;
+    root.classList.remove('controls-hidden');
+  }
+
+  function updatePlayIcons() {
+    playBtn.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
+    playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+    centerBtn.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
+    root.classList.toggle('is-playing', isPlaying);
+  }
+
+  function updateVolumeIcons(muted, vol) {
+    if (muted || vol === 0) {
+      muteBtn.innerHTML = '&#128263;';
+      muteBtn.setAttribute('aria-label', 'Unmute');
+    } else if (vol < 50) {
+      muteBtn.innerHTML = '&#128265;';
+      muteBtn.setAttribute('aria-label', 'Mute');
+    } else {
+      muteBtn.innerHTML = '&#128266;';
+      muteBtn.setAttribute('aria-label', 'Mute');
+    }
+  }
+
+  function renderProgress(cur, dur, loadedFraction) {
+    const safeDur = Math.max(0, Number(dur) || 0);
+    const safeCur = Math.min(Math.max(0, Number(cur) || 0), safeDur || cur || 0);
+    const pct = safeDur > 0 ? Math.min(100, (safeCur / safeDur) * 100) : 0;
+    const bufPct = Math.min(100, Math.max(0, (Number(loadedFraction) || 0) * 100));
+
+    scrubberPlayed.style.width = `${pct}%`;
+    scrubberThumb.style.left = `${pct}%`;
+    scrubberBuffer.style.width = `${bufPct}%`;
+    scrubberWrap.setAttribute('aria-valuenow', String(Math.round(pct)));
+    timeDisplay.textContent = `${formatDuration(safeCur)} / ${formatDuration(safeDur)}`;
+  }
+
+  function scheduleHideControls() {
+    window.clearTimeout(hideControlsTimer);
+    root.classList.remove('controls-hidden');
+    if (isPlaying) {
+      hideControlsTimer = window.setTimeout(() => {
+        if (isPlaying && !isDraggingScrubber) {
+          root.classList.add('controls-hidden');
+        }
+      }, 2800);
+    }
+  }
+
+  function syncFromPlayer() {
+    if (!ytPlayer || !ready || destroyed) return;
+    try {
+      const d = ytPlayer.getDuration();
+      if (Number.isFinite(d) && d > 0) duration = d;
+      if (!isDraggingScrubber) {
+        const c = ytPlayer.getCurrentTime();
+        if (Number.isFinite(c)) currentTime = c;
+      }
+      const loaded = ytPlayer.getVideoLoadedFraction ? ytPlayer.getVideoLoadedFraction() : 0;
+      renderProgress(currentTime, duration, loaded);
+    } catch {
+      // ignore transient YT API read errors
+    }
+  }
+
+  function togglePlayPause() {
+    if (!ytPlayer || !ready) return;
+    const state = ytPlayer.getPlayerState();
+    if (state === window.YT.PlayerState.PLAYING) {
+      ytPlayer.pauseVideo();
+    } else {
+      ytPlayer.playVideo();
+    }
+    scheduleHideControls();
+  }
+
+  function seekTo(seconds) {
+    if (!ytPlayer || !ready) return;
+    const maxSec = duration > 0 ? duration : seconds;
+    const clamped = Math.min(Math.max(0, seconds), maxSec);
+    currentTime = clamped;
+    ytPlayer.seekTo(clamped, true);
+    renderProgress(clamped, duration, ytPlayer.getVideoLoadedFraction?.() || 0);
+    scheduleHideControls();
+  }
+
+  function toggleMute() {
+    if (!ytPlayer || !ready) return;
+    if (ytPlayer.isMuted()) {
+      ytPlayer.unMute();
+      const vol = ytPlayer.getVolume();
+      volumeSlider.value = String(vol);
+      updateVolumeIcons(false, vol);
+    } else {
+      ytPlayer.mute();
+      updateVolumeIcons(true, 0);
+    }
+  }
+
+  function setVolume(vol) {
+    if (!ytPlayer || !ready) return;
+    const clamped = Math.min(100, Math.max(0, Math.round(vol)));
+    ytPlayer.setVolume(clamped);
+    if (clamped > 0 && ytPlayer.isMuted()) {
+      ytPlayer.unMute();
+    }
+    volumeSlider.value = String(clamped);
+    updateVolumeIcons(clamped === 0, clamped);
+  }
+
+  function setPlaybackRate(rate) {
+    if (!ytPlayer || !ready) return;
+    const numeric = Number.parseFloat(rate);
+    if (Number.isFinite(numeric)) {
+      ytPlayer.setPlaybackRate(numeric);
+      speedSelect.value = String(numeric);
+    }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement === root) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      root.requestFullscreen?.().catch(() => {});
+    }
+  }
+
+  function stepSpeed(delta) {
+    const options = Array.from(speedSelect.options).map((o) => Number.parseFloat(o.value));
+    const currentIdx = options.indexOf(Number.parseFloat(speedSelect.value));
+    const nextIdx = Math.min(options.length - 1, Math.max(0, currentIdx + delta));
+    setPlaybackRate(options[nextIdx]);
+  }
+
+  function calcScrubberFraction(clientX) {
+    const rect = scrubberWrap.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  }
+
+  // Event bindings
+  playBtn.addEventListener('click', togglePlayPause);
+
+  clickShield.addEventListener('click', () => {
+    window.clearTimeout(clickTimeout);
+    clickTimeout = window.setTimeout(() => {
+      togglePlayPause();
+    }, 180);
+  });
+
+  clickShield.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    window.clearTimeout(clickTimeout);
+    toggleFullscreen();
+  });
+
+  muteBtn.addEventListener('click', toggleMute);
+
+  volumeSlider.addEventListener('input', (e) => {
+    setVolume(Number(e.target.value));
+  });
+
+  speedSelect.addEventListener('change', (e) => {
+    setPlaybackRate(e.target.value);
+  });
+
+  theaterBtn.addEventListener('click', () => {
+    const active = onToggleTheater();
+    theaterBtn.classList.toggle('active', Boolean(active));
+  });
+
+  fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+  scrubberWrap.addEventListener('pointermove', (e) => {
+    const frac = calcScrubberFraction(e.clientX);
+    scrubberTooltip.style.left = `${frac * 100}%`;
+    scrubberTooltip.textContent = formatDuration(frac * duration);
+    if (isDraggingScrubber) {
+      currentTime = frac * duration;
+      renderProgress(currentTime, duration, ytPlayer?.getVideoLoadedFraction?.() || 0);
+    }
+  });
+
+  scrubberWrap.addEventListener('pointerdown', (e) => {
+    isDraggingScrubber = true;
+    scrubberWrap.setPointerCapture?.(e.pointerId);
+    const frac = calcScrubberFraction(e.clientX);
+    currentTime = frac * duration;
+    renderProgress(currentTime, duration, ytPlayer?.getVideoLoadedFraction?.() || 0);
+  });
+
+  scrubberWrap.addEventListener('pointerup', (e) => {
+    if (!isDraggingScrubber) return;
+    isDraggingScrubber = false;
+    scrubberWrap.releasePointerCapture?.(e.pointerId);
+    const frac = calcScrubberFraction(e.clientX);
+    seekTo(frac * duration);
+  });
+
+  root.addEventListener('mousemove', scheduleHideControls);
+  root.addEventListener('mouseleave', () => {
+    if (isPlaying) {
+      root.classList.add('controls-hidden');
+    }
+  });
+
+  // Keyboard shortcuts handler (ignored inside text fields)
+  function onKeyDown(e) {
+    if (destroyed) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    const key = e.key;
+    if (key === ' ' || key === 'k' || key === 'K') {
+      e.preventDefault();
+      togglePlayPause();
+    } else if (key === 'j' || key === 'J') {
+      e.preventDefault();
+      seekTo(currentTime - 10);
+    } else if (key === 'l' || key === 'L') {
+      e.preventDefault();
+      seekTo(currentTime + 10);
+    } else if (key === 'ArrowLeft') {
+      e.preventDefault();
+      seekTo(currentTime - 5);
+    } else if (key === 'ArrowRight') {
+      e.preventDefault();
+      seekTo(currentTime + 5);
+    } else if (key === 'ArrowUp') {
+      e.preventDefault();
+      setVolume(Number(volumeSlider.value) + 5);
+    } else if (key === 'ArrowDown') {
+      e.preventDefault();
+      setVolume(Number(volumeSlider.value) - 5);
+    } else if (key === 'm' || key === 'M') {
+      e.preventDefault();
+      toggleMute();
+    } else if (key === 'f' || key === 'F') {
+      e.preventDefault();
+      toggleFullscreen();
+    } else if (key === 't' || key === 'T') {
+      e.preventDefault();
+      const active = onToggleTheater();
+      theaterBtn.classList.toggle('active', Boolean(active));
+    } else if (key === '<') {
+      e.preventDefault();
+      stepSpeed(-1);
+    } else if (key === '>') {
+      e.preventDefault();
+      stepSpeed(1);
+    } else if (/^[0-9]$/.test(key) && duration > 0) {
+      e.preventDefault();
+      seekTo((Number(key) / 10) * duration);
+    }
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+
+  // Initialize player or immediately show fallback if metadata indicates embeddable === false
+  if (!embeddable) {
+    showFallback(
+      'Embedding disabled for this video',
+      'The uploader has disabled embedded playback on external sites. You can still watch it directly on YouTube.'
+    );
+  } else {
+    loadYouTubeIframeApi()
+      .then((YT) => {
+        if (destroyed) return;
+        const playerVars = {
+          controls: 0,
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          playsinline: 1,
+          disablekb: 1,
+          enablejsapi: 1
+        };
+        if (window.location.origin && window.location.origin.startsWith('http')) {
+          playerVars.origin = window.location.origin;
+        }
+
+        ytPlayer = new YT.Player(host, {
+          videoId,
+          playerVars,
+          events: {
+            onReady: (ev) => {
+              if (destroyed) return;
+              ready = true;
+              const d = ev.target.getDuration?.();
+              if (Number.isFinite(d) && d > 0) duration = d;
+              const vol = ev.target.getVolume?.() ?? 100;
+              volumeSlider.value = String(vol);
+              updateVolumeIcons(ev.target.isMuted?.() || false, vol);
+              renderProgress(0, duration, 0);
+              progressTimer = window.setInterval(syncFromPlayer, 250);
+            },
+            onStateChange: (ev) => {
+              if (destroyed) return;
+              const state = ev.data;
+              isPlaying = state === YT.PlayerState.PLAYING;
+              updatePlayIcons();
+              syncFromPlayer();
+              if (isPlaying) {
+                scheduleHideControls();
+              } else {
+                window.clearTimeout(hideControlsTimer);
+                root.classList.remove('controls-hidden');
+              }
+            },
+            onError: (ev) => {
+              if (destroyed) return;
+              const msg =
+                EMBED_ERROR_MESSAGES[ev.data] ||
+                `Playback error (code ${ev.data}). This video may restrict embedded playback.`;
+              showFallback('Cannot play video in embedded player', msg);
+            }
+          }
+        });
+      })
+      .catch((err) => {
+        if (destroyed) return;
+        showFallback(
+          'YouTube player could not load',
+          err?.message || 'Unable to load the YouTube IFrame Player API. Open this video directly on YouTube.'
+        );
+      });
+  }
+
+  return {
+    seekTo,
+    togglePlayPause,
+    destroy() {
+      destroyed = true;
+      window.clearInterval(progressTimer);
+      window.clearTimeout(hideControlsTimer);
+      window.clearTimeout(clickTimeout);
+      window.removeEventListener('keydown', onKeyDown);
+      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+        try {
+          ytPlayer.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      ytPlayer = null;
+    }
+  };
+}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-skin="classic-2015-light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TubeCapsule — Time-Travel YouTube Archive</title>
+    <meta
+      name="description"
+      content="Browse and search YouTube by year range (2005–present) with classic YouTube skins and a custom retro player."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 26'%3E%3Crect width='36' height='26' rx='6' fill='%23cc181e'/%3E%3Cpolygon points='14,7 14,19 25,13' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="masthead" role="banner">
+      <div class="masthead-inner">
+        <a id="brand-link" class="brand" href="#/" aria-label="TubeCapsule Home">
+          <span class="brand-badge" aria-hidden="true">&#9654;</span>
+          <span>TubeCapsule</span>
+          <span class="brand-tag">WEB</span>
+        </a>
+
+        <form id="search-form" class="search-form" role="search" aria-label="Search videos by era">
+          <label for="search-input" class="sr-only">Search YouTube videos</label>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Search classic YouTube..."
+            autocomplete="off"
+          />
+          <button
+            id="shorts-toggle-btn"
+            class="search-shorts-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Filter to short videos under 4 minutes"
+          >
+            <span>&#9889;</span>
+            <span>&lt; 4 min</span>
+          </button>
+          <button id="search-submit-btn" class="search-submit-btn" type="submit" aria-label="Search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+          </button>
+        </form>
+
+        <nav class="masthead-actions" aria-label="Primary navigation">
+          <a id="nav-home" class="nav-link-btn" href="#/">Home</a>
+          <a id="nav-favorites" class="nav-link-btn" href="#/favorites">
+            Favorites <span id="fav-count" class="nav-count">0</span>
+          </a>
+          <a id="nav-history" class="nav-link-btn" href="#/history">
+            History <span id="history-count" class="nav-count">0</span>
+          </a>
+
+          <label for="skin-select" class="sr-only">Theme skin</label>
+          <select id="skin-select" class="skin-select" title="Switch classic YouTube skin">
+            <option value="classic-2015-light">Classic 2015 Light</option>
+            <option value="classic-2015-dark">Classic 2015 Dark</option>
+            <option value="retro-2009">Retro 2009</option>
+          </select>
+
+          <button id="open-settings-btn" class="icon-action-btn" type="button" title="Configure Cloudflare Worker URL">
+            <span id="worker-status-dot" aria-hidden="true">&#9679;</span>
+            <span id="worker-status-label">Demo Mode</span>
+          </button>
+        </nav>
+      </div>
+
+      <section class="capsule-bar" aria-label="Year range time capsule filter">
+        <div class="capsule-bar-inner">
+          <span class="era-label">Time Capsule</span>
+
+          <div class="year-select-group">
+            <label for="start-year-select" class="sr-only">Start year</label>
+            <select id="start-year-select" class="year-select" aria-label="Start year"></select>
+            <span class="year-dash" aria-hidden="true">&ndash;</span>
+            <label for="end-year-select" class="sr-only">End year</label>
+            <select id="end-year-select" class="year-select" aria-label="End year"></select>
+          </div>
+
+          <div id="era-presets" class="era-presets" role="group" aria-label="Quick era presets"></div>
+
+          <div class="capsule-meta-right">
+            <code id="date-clause-pill" class="date-clause-pill">after:2010-01-01 before:2014-12-31</code>
+            <button id="shuffle-btn" class="shuffle-btn" type="button" title="Shuffle a fresh mix for this era">
+              <span aria-hidden="true">&#8635;</span>
+              <span>Shuffle Era</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <div id="demo-banner" class="demo-banner" hidden>
+      <div class="demo-banner-box">
+        <span>
+          <strong>Demo Mode active:</strong> Browsing the built-in 2005&ndash;present archive because no Cloudflare Worker URL is configured yet.
+        </span>
+        <div class="demo-banner-actions">
+          <button id="banner-settings-btn" class="demo-banner-btn" type="button">Connect Worker</button>
+          <button id="banner-dismiss-btn" class="demo-banner-btn" type="button">Dismiss</button>
+        </div>
+      </div>
+    </div>
+
+    <main id="app-root" class="main-container" role="main"></main>
+
+    <footer class="site-footer">
+      <span>TubeCapsule Web &mdash; Static GitHub Pages frontend + Cloudflare Worker proxy</span>
+      <span>Tip: On the watch page, use Space/K (play), J/L (seek), M (mute), T (theater), F (fullscreen).</span>
+    </footer>
+
+    <!-- Worker Settings Modal -->
+    <div id="settings-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h2 id="settings-modal-title">Cloudflare Worker Settings</h2>
+          <button id="close-settings-btn" class="modal-close-btn" type="button" aria-label="Close">&times;</button>
+        </div>
+        <form id="settings-form">
+          <div class="modal-field">
+            <label for="worker-url-input">Worker Base URL</label>
+            <input
+              id="worker-url-input"
+              class="modal-input"
+              type="url"
+              placeholder="https://tubecapsule-worker.your-subdomain.workers.dev"
+            />
+            <p class="modal-help">
+              Leave blank to use built-in Demo Mode, or enter your deployed Cloudflare Worker URL. You can also set a permanent default in <code>web/config.js</code>.
+            </p>
+            <p id="settings-status" class="modal-status" hidden></p>
+          </div>
+          <div class="modal-actions">
+            <button id="test-worker-btn" class="icon-action-btn" type="button">Test /api/health</button>
+            <button id="reset-demo-btn" class="icon-action-btn" type="button">Use Demo Mode</button>
+            <button id="save-settings-btn" class="shuffle-btn" type="submit">Save &amp; Reload Feed</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="./config.js"></script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
