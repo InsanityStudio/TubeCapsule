@@ -334,8 +334,7 @@ export function createRetroPlayer({
   function setCleanMode(enabled) {
     cleanMode = Boolean(enabled);
     root.classList.toggle('clean-mode', cleanMode);
-    cleanBtn.classList.toggle('active', cleanMode);
-    cleanBtn.setAttribute('aria-pressed', cleanMode ? 'true' : 'false');
+    updateCleanButtonUi();
     try {
       window.localStorage.setItem(CLEAN_VIEW_KEY, cleanMode ? '1' : '0');
     } catch {

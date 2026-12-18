@@ -1021,6 +1021,11 @@ button {
   display: block;
 }
 
+/* Automatically suspend Clean View shield during YouTube ads so Skip Ad is clickable */
+.retro-player.ad-playing .player-clean-shield {
+  display: none;
+}
+
 .ctrl-btn-pill {
   padding: 0 7px;
   font-size: 11px;
@@ -1033,6 +1038,12 @@ button {
   background: rgba(204, 24, 30, 0.25);
   border-color: #cc181e;
   color: #ffffff;
+}
+
+.ctrl-btn-pill.ad-paused {
+  background: rgba(240, 180, 0, 0.22);
+  border-color: #f0b400;
+  color: #ffe082;
 }
 
 /* Embed-Disabled / Error Fallback Overlay */
