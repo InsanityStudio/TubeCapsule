@@ -198,10 +198,21 @@ export function createRetroPlayer({
   let destroyed = false;
   let isPlaying = false;
   let isAdPlaying = false;
+  let extCleanerActive = false;
   let isDraggingScrubber = false;
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
   let progressTimer = null;
+
+  function onCleanerMessage(e) {
+    if (destroyed) return;
+    if (e.data && e.data.type === 'TUBECAPSULE_CLEANER_ACTIVE') {
+      extCleanerActive = true;
+      root.classList.add('ext-cleaner-active');
+      updateCleanButtonUi();
+    }
+  }
+  window.addEventListener('message', onCleanerMessage);
 
   function detectAdPlaying() {
     if (!ytPlayer || !ready) return false;
@@ -226,6 +237,15 @@ export function createRetroPlayer({
   }
 
   function updateCleanButtonUi() {
+    if (extCleanerActive) {
+      cleanBtn.classList.remove('active', 'ad-paused');
+      cleanBtn.classList.add('ext-active');
+      cleanBtn.setAttribute('aria-pressed', 'true');
+      cleanBtn.textContent = 'Ext Clean';
+      cleanBtn.title = 'TubeCapsule Embed Cleaner extension is hiding YouTube overlays natively';
+      return;
+    }
+    cleanBtn.classList.remove('ext-active');
     cleanBtn.classList.toggle('active', cleanMode && !isAdPlaying);
     cleanBtn.classList.toggle('ad-paused', cleanMode && isAdPlaying);
     cleanBtn.setAttribute('aria-pressed', cleanMode ? 'true' : 'false');
@@ -573,6 +593,7 @@ export function createRetroPlayer({
       window.clearInterval(progressTimer);
       window.clearTimeout(clickTimeout);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('message', onCleanerMessage);
       if (ytPlayer && typeof ytPlayer.destroy === 'function') {
         try {
           ytPlayer.destroy();

@@ -1021,8 +1021,9 @@ button {
   display: block;
 }
 
-/* Automatically suspend Clean View shield during YouTube ads so Skip Ad is clickable */
-.retro-player.ad-playing .player-clean-shield {
+/* Automatically suspend Clean View shield during YouTube ads or when companion extension is active */
+.retro-player.ad-playing .player-clean-shield,
+.retro-player.ext-cleaner-active .player-clean-shield {
   display: none;
 }
 
@@ -1044,6 +1045,12 @@ button {
   background: rgba(240, 180, 0, 0.22);
   border-color: #f0b400;
   color: #ffe082;
+}
+
+.ctrl-btn-pill.ext-active {
+  background: rgba(28, 156, 74, 0.24);
+  border-color: #1c9c4a;
+  color: #a8f0c0;
 }
 
 /* Embed-Disabled / Error Fallback Overlay */
