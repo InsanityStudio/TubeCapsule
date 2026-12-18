@@ -37,6 +37,9 @@ app.commandLine.appendSwitch(
   'ThirdPartyStoragePartitioning,TrackingProtection3pcd,SameSiteByDefaultCookies,CookiesWithoutSameSiteMustBeSecure'
 );
 
+// Allow videos to autostart immediately with sound when opening a watch page
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 const ALLOWED_WORKER_PORTS = new Set([4173, 5173, 8080]);
 const FRAME_INJECTION_SCRIPT = buildFrameInjectionScript();
 const CLEAN_USER_AGENT = buildCleanChromeUserAgent();

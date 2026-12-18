@@ -540,6 +540,7 @@ export function createRetroPlayer({
     .then((YT) => {
       if (destroyed) return;
       const playerVars = {
+        autoplay: 1,
         controls: 0,
         rel: 0,
         modestbranding: 1,
@@ -566,6 +567,11 @@ export function createRetroPlayer({
             updateVolumeIcons(ev.target.isMuted?.() || false, vol);
             renderProgress(0, duration, 0);
             progressTimer = window.setInterval(syncFromPlayer, 250);
+            try {
+              ev.target.playVideo?.();
+            } catch {
+              // ignore autoplay restrictions on web browsers
+            }
           },
           onStateChange: (ev) => {
             if (destroyed) return;
