@@ -9,7 +9,43 @@
      6. era-2022 (2022-Present Rounded Ambient) - Light & Dark
    ========================================================================== */
 
-/* ---------- 1. 2005-2008 Classic Web 2.0 ---------- */
+/* ---------- Default Fallback Variables (:root MUST come before [data-skin] overrides!) ---------- */
+:root {
+  --masthead-height: 92px;
+  --font-main: "Roboto", Arial, Helvetica, sans-serif;
+  --bg-page: #f1f1f1;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f8f8f8;
+  --bg-elevated: #ffffff;
+  --bg-chip: #eeeeee;
+  --bg-chip-hover: #e2e2e2;
+  --bg-chip-active: #222222;
+  --text-chip-active: #ffffff;
+  --bg-input: #ffffff;
+  --bg-btn: #f8f8f8;
+  --bg-btn-hover: #f0f0f0;
+  --border-color: #dcdcdc;
+  --border-subtle: #e8e8e8;
+  --text-primary: #161616;
+  --text-secondary: #606060;
+  --text-muted: #767676;
+  --text-link: #167ac6;
+  --text-link-hover: #12619d;
+  --accent-red: #cc181e;
+  --accent-red-hover: #b31217;
+  --accent-red-soft: rgba(204, 24, 30, 0.1);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --shadow-header: 0 1px 0 var(--border-color);
+  --thumb-bg: #111111;
+  --card-title-color: #167ac6;
+  --card-title-hover: #167ac6;
+  --card-title-decoration: underline;
+  --banner-bg: #fff8e6;
+  --banner-border: #e6d099;
+  --banner-text: #59440a;
+}
+
+/* ---------- 1. 2005-2007 Classic Web 2.0 ---------- */
 [data-skin="era-2005-light"] {
   --font-main: Arial, Helvetica, sans-serif;
   --bg-page: #ffffff;
@@ -217,8 +253,7 @@
   --banner-text: #f3dc98;
 }
 
-/* ---------- 4. 2015-2017 Hitchhiker Material (Default) ---------- */
-:root,
+/* ---------- 4. 2014-2017 Hitchhiker Material ---------- */
 [data-skin="era-2015-light"],
 [data-skin="classic-2015-light"] {
   --font-main: "Roboto", Arial, Helvetica, sans-serif;
@@ -509,13 +544,19 @@ button {
 }
 
 .masthead-inner {
-  max-width: 1340px;
+  max-width: 100%;
   margin: 0 auto;
   padding: 8px 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 1040px) {
+  .masthead-inner {
+    flex-wrap: wrap;
+  }
 }
 
 .brand {
@@ -580,8 +621,8 @@ button {
 
 /* Search Bar */
 .search-form {
-  flex: 1 1 360px;
-  max-width: 640px;
+  flex: 1 1 280px;
+  max-width: 560px;
   display: flex;
   align-items: stretch;
   gap: 0;
@@ -654,9 +695,16 @@ button {
 .masthead-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1040px) {
+  .masthead-actions {
+    flex-wrap: wrap;
+  }
 }
 
 .nav-link-btn {
@@ -1183,8 +1231,9 @@ button {
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
   position: sticky;
-  top: 96px;
-  min-height: calc(100vh - 110px);
+  top: var(--masthead-height, 92px);
+  height: calc(100vh - var(--masthead-height, 92px));
+  overflow-y: auto;
 }
 
 .page-shell.is-watch-page .guide-sidebar {
@@ -2352,6 +2401,41 @@ button {
 [data-skin="era-2009-dark"] .retro-controls {
   background: linear-gradient(180deg, #353535 0%, #1d1d1d 100%);
   border-top: 1px solid #494949;
+}
+
+/* Hide duplicate Home/Favorites/History links in the top masthead on eras
+   that have the authentic YouTube Left Guide Sidebar (2012-Present), keeping
+   the top masthead on a single crisp YouTube row. */
+[data-era="era-2012"] #nav-home,
+[data-era="era-2012"] #nav-favorites,
+[data-era="era-2012"] #nav-history,
+[data-era="era-2015"] #nav-home,
+[data-era="era-2015"] #nav-favorites,
+[data-era="era-2015"] #nav-history,
+[data-era="era-2018"] #nav-home,
+[data-era="era-2018"] #nav-favorites,
+[data-era="era-2018"] #nav-history,
+[data-era="era-2022"] #nav-home,
+[data-era="era-2022"] #nav-favorites,
+[data-era="era-2022"] #nav-history {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  [data-era="era-2012"] #nav-home,
+  [data-era="era-2012"] #nav-favorites,
+  [data-era="era-2012"] #nav-history,
+  [data-era="era-2015"] #nav-home,
+  [data-era="era-2015"] #nav-favorites,
+  [data-era="era-2015"] #nav-history,
+  [data-era="era-2018"] #nav-home,
+  [data-era="era-2018"] #nav-favorites,
+  [data-era="era-2018"] #nav-history,
+  [data-era="era-2022"] #nav-home,
+  [data-era="era-2022"] #nav-favorites,
+  [data-era="era-2022"] #nav-history {
+    display: inline-flex;
+  }
 }
 
 /* ---------- 3. 2012-2013 Cosmic Panda (Iconic Dark Charcoal Left Guide + Cinema Watch Stage) ---------- */

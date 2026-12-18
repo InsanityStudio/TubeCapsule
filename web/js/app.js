@@ -1311,6 +1311,25 @@ function bindGlobalEvents() {
 
 /* ---------- Boot ---------- */
 
+function syncMastheadHeight() {
+  const masthead = document.querySelector('.masthead');
+  if (!masthead) return;
+  const h = Math.ceil(masthead.getBoundingClientRect().height);
+  if (h > 0) {
+    document.documentElement.style.setProperty('--masthead-height', `${h}px`);
+  }
+}
+
+function initMastheadObserver() {
+  syncMastheadHeight();
+  const masthead = document.querySelector('.masthead');
+  if (masthead && typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(syncMastheadHeight);
+    observer.observe(masthead);
+  }
+  window.addEventListener('resize', syncMastheadHeight);
+}
+
 function init() {
   populateYearSelectors();
   applySkin(appState.skin);
@@ -1319,6 +1338,7 @@ function init() {
   syncWorkerChrome();
   syncShortsButton();
   initDesktopBridge();
+  initMastheadObserver();
   bindGlobalEvents();
   handleRouteChange();
 }
