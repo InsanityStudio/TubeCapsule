@@ -71,10 +71,24 @@ export function createRetroPlayer({
 }) {
   const youtubeWatchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
 
+  const CLEAN_VIEW_KEY = 'tubecapsule.cleanView';
+  let cleanMode = true;
+  try {
+    const saved = window.localStorage.getItem(CLEAN_VIEW_KEY);
+    if (saved !== null) cleanMode = saved === '1';
+  } catch {
+    // ignore storage errors
+  }
+
   container.innerHTML = `
-    <div class="retro-player" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
+    <div class="retro-player ${cleanMode ? 'clean-mode' : ''}" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
       <div class="player-stage">
         <div class="player-iframe-host" id="yt-iframe-host"></div>
+        <div
+          class="player-clean-shield"
+          id="player-clean-shield"
+          title="Clean View active (click to play/pause, double-click for fullscreen; press C or toggle Clean off to click Skip Ad)"
+        ></div>
 
         <div class="player-fallback-overlay" id="player-fallback-overlay" hidden>
           <h3 class="player-fallback-title" id="player-fallback-title">Embedded playback unavailable</h3>
@@ -130,6 +144,15 @@ export function createRetroPlayer({
           </div>
 
           <div class="controls-right">
+            <button
+              type="button"
+              class="ctrl-btn ctrl-btn-pill ${cleanMode ? 'active' : ''}"
+              id="ctrl-clean"
+              aria-pressed="${cleanMode ? 'true' : 'false'}"
+              title="Clean View (C): blocks YouTube hover overlays. Turn off to click Skip Ad."
+            >
+              Clean
+            </button>
             <label for="ctrl-speed" class="sr-only">Playback speed</label>
             <select class="speed-select" id="ctrl-speed" title="Playback speed (< / >)">
               <option value="0.25">0.25x</option>
@@ -150,6 +173,7 @@ export function createRetroPlayer({
 
   const root = container.querySelector('#retro-player-root');
   const host = container.querySelector('#yt-iframe-host');
+  const cleanShield = container.querySelector('#player-clean-shield');
   const fallbackOverlay = container.querySelector('#player-fallback-overlay');
   const fallbackTitle = container.querySelector('#player-fallback-title');
   const fallbackMsg = container.querySelector('#player-fallback-msg');
@@ -164,6 +188,7 @@ export function createRetroPlayer({
   const muteBtn = container.querySelector('#ctrl-mute');
   const volumeSlider = container.querySelector('#ctrl-volume');
   const timeDisplay = container.querySelector('#ctrl-time');
+  const cleanBtn = container.querySelector('#ctrl-clean');
   const speedSelect = container.querySelector('#ctrl-speed');
   const theaterBtn = container.querySelector('#ctrl-theater');
   const fullscreenBtn = container.querySelector('#ctrl-fullscreen');
@@ -304,8 +329,39 @@ export function createRetroPlayer({
     return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   }
 
+  let clickTimeout = null;
+
+  function setCleanMode(enabled) {
+    cleanMode = Boolean(enabled);
+    root.classList.toggle('clean-mode', cleanMode);
+    cleanBtn.classList.toggle('active', cleanMode);
+    cleanBtn.setAttribute('aria-pressed', cleanMode ? 'true' : 'false');
+    try {
+      window.localStorage.setItem(CLEAN_VIEW_KEY, cleanMode ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }
+
   // Event bindings
   playBtn.addEventListener('click', togglePlayPause);
+
+  cleanBtn.addEventListener('click', () => {
+    setCleanMode(!cleanMode);
+  });
+
+  cleanShield.addEventListener('click', () => {
+    window.clearTimeout(clickTimeout);
+    clickTimeout = window.setTimeout(() => {
+      togglePlayPause();
+    }, 180);
+  });
+
+  cleanShield.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    window.clearTimeout(clickTimeout);
+    toggleFullscreen();
+  });
 
   muteBtn.addEventListener('click', toggleMute);
 
@@ -363,6 +419,9 @@ export function createRetroPlayer({
     if (key === ' ' || key === 'k' || key === 'K') {
       e.preventDefault();
       togglePlayPause();
+    } else if (key === 'c' || key === 'C') {
+      e.preventDefault();
+      setCleanMode(!cleanMode);
     } else if (key === 'j' || key === 'J') {
       e.preventDefault();
       seekTo(currentTime - 10);
@@ -469,6 +528,7 @@ export function createRetroPlayer({
     destroy() {
       destroyed = true;
       window.clearInterval(progressTimer);
+      window.clearTimeout(clickTimeout);
       window.removeEventListener('keydown', onKeyDown);
       if (ytPlayer && typeof ytPlayer.destroy === 'function') {
         try {

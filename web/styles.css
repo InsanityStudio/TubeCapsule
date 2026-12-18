@@ -1008,6 +1008,33 @@ button {
   display: block;
 }
 
+/* Clean View hover shield: blocks YouTube hover overlays while enabled */
+.player-clean-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: none;
+  cursor: pointer;
+}
+
+.retro-player.clean-mode .player-clean-shield {
+  display: block;
+}
+
+.ctrl-btn-pill {
+  padding: 0 7px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 2px;
+}
+
+.ctrl-btn-pill.active {
+  background: rgba(204, 24, 30, 0.25);
+  border-color: #cc181e;
+  color: #ffffff;
+}
+
 /* Embed-Disabled / Error Fallback Overlay */
 .player-fallback-overlay {
   position: absolute;

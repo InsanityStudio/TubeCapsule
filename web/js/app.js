@@ -765,7 +765,7 @@ function renderWatchPage(video, related) {
           Show more
         </button>
         <div class="shortcuts-hint">
-          Shortcuts: <strong>Space/K</strong> Play &bull; <strong>J/L</strong> &plusmn;10s &bull; <strong>&larr;/&rarr;</strong> &plusmn;5s &bull; <strong>M</strong> Mute &bull; <strong>T</strong> Theater &bull; <strong>F</strong> Fullscreen &bull; <strong>0&ndash;9</strong> Seek
+          Shortcuts: <strong>Space/K</strong> Play &bull; <strong>J/L</strong> &plusmn;10s &bull; <strong>&larr;/&rarr;</strong> &plusmn;5s &bull; <strong>M</strong> Mute &bull; <strong>C</strong> Clean View &bull; <strong>T</strong> Theater &bull; <strong>F</strong> Fullscreen &bull; <strong>0&ndash;9</strong> Seek
         </div>
       </div>
     </section>
