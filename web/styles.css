@@ -1577,13 +1577,20 @@ button {
   height: 100%;
 }
 
-.player-iframe-host iframe,
-.player-iframe-host webview,
-.player-fallback-webview {
+.player-iframe-host iframe {
   width: 100%;
   height: 100%;
   border: 0;
   display: block;
+}
+
+/* Electron <webview> requires display: inline-flex (not block) so its shadow iframe fills 100% instead of 300x150 */
+.player-iframe-host webview,
+.player-fallback-webview {
+  display: inline-flex;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 
 /* Clean View hover shield: blocks YouTube hover overlays while enabled */
