@@ -20,6 +20,13 @@ import {
   parseRoute
 } from '../js/router.js';
 import { getDemoVideoById, searchDemoCatalog } from '../js/mock-data.js';
+import {
+  UI_ERAS,
+  VALID_SKINS,
+  buildSkinId,
+  normalizeSkinId,
+  parseSkinId
+} from '../js/storage.js';
 
 test('Classic uppercase view formatting matches YouTube style', () => {
   assert.equal(formatViewsUppercase(7900000), '7.9M views');
@@ -113,4 +120,24 @@ test('Demo Mode catalog filters strictly by year range, topic, query, and shorts
 
   const zoo = getDemoVideoById('jNQXAC9IVRw');
   assert.equal(zoo?.title, 'Me at the zoo');
+});
+
+test('All 6 historical YouTube UI eras support both Light and Dark skins plus legacy migration', () => {
+  assert.equal(UI_ERAS.length, 6);
+  assert.equal(VALID_SKINS.length, 12);
+
+  for (const era of UI_ERAS) {
+    assert.equal(buildSkinId(era.id, 'light'), `${era.id}-light`);
+    assert.equal(buildSkinId(era.id, 'dark'), `${era.id}-dark`);
+    assert.deepEqual(parseSkinId(`${era.id}-dark`), {
+      id: `${era.id}-dark`,
+      era: era.id,
+      mode: 'dark'
+    });
+  }
+
+  assert.equal(normalizeSkinId('classic-2015-light'), 'era-2015-light');
+  assert.equal(normalizeSkinId('classic-2015-dark'), 'era-2015-dark');
+  assert.equal(normalizeSkinId('retro-2009'), 'era-2009-light');
+  assert.equal(normalizeSkinId('unknown-skin'), 'era-2015-light');
 });

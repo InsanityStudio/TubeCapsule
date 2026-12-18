@@ -38,6 +38,7 @@ import {
 import {
   DEFAULT_TOPICS,
   addCustomTopic,
+  buildSkinId,
   clearHistory,
   getAllTopics,
   getEffectiveWorkerUrl,
@@ -46,6 +47,7 @@ import {
   loadHistory,
   loadSkin,
   loadYearRange,
+  parseSkinId,
   recordWatchHistory,
   removeCustomTopic,
   removeFromHistory,
@@ -100,6 +102,9 @@ const dom = {
   favCount: document.getElementById('fav-count'),
   historyCount: document.getElementById('history-count'),
   skinSelect: document.getElementById('skin-select'),
+  themeModeBtn: document.getElementById('theme-mode-btn'),
+  themeModeIcon: document.getElementById('theme-mode-icon'),
+  themeModeLabel: document.getElementById('theme-mode-label'),
   startYearSelect: document.getElementById('start-year-select'),
   endYearSelect: document.getElementById('end-year-select'),
   eraPresets: document.getElementById('era-presets'),
@@ -146,8 +151,24 @@ function destroyActivePlayer() {
 
 function applySkin(skinId) {
   appState.skin = saveSkin(skinId);
+  const { era, mode } = parseSkinId(appState.skin);
   document.documentElement.setAttribute('data-skin', appState.skin);
-  dom.skinSelect.value = appState.skin;
+  document.documentElement.setAttribute('data-era', era);
+  document.documentElement.setAttribute('data-mode', mode);
+  dom.skinSelect.value = era;
+  if (dom.themeModeBtn) {
+    const isDark = mode === 'dark';
+    dom.themeModeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    dom.themeModeBtn.title = isDark
+      ? 'Switch this era UI to Light mode'
+      : 'Switch this era UI to Dark mode';
+    if (dom.themeModeIcon) {
+      dom.themeModeIcon.innerHTML = isDark ? '&#9790;' : '&#9728;';
+    }
+    if (dom.themeModeLabel) {
+      dom.themeModeLabel.textContent = isDark ? 'Dark' : 'Light';
+    }
+  }
 }
 
 function populateYearSelectors() {
@@ -1136,9 +1157,16 @@ function bindGlobalEvents() {
     }
   });
 
-  // Skin switcher
+  // Era UI skin switcher (preserves current Light / Dark mode)
   dom.skinSelect.addEventListener('change', (e) => {
-    applySkin(e.target.value);
+    const { mode } = parseSkinId(appState.skin);
+    applySkin(buildSkinId(e.target.value, mode));
+  });
+
+  // Light / Dark mode toggle (preserves current YouTube UI era)
+  dom.themeModeBtn?.addEventListener('click', () => {
+    const { era, mode } = parseSkinId(appState.skin);
+    applySkin(buildSkinId(era, mode === 'dark' ? 'light' : 'dark'));
   });
 
   // Year selectors

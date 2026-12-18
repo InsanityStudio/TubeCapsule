@@ -15,11 +15,48 @@ export const DEFAULT_TOPICS = [
   'Documentaries'
 ];
 
-export const VALID_SKINS = [
-  { id: 'classic-2015-light', label: 'Classic 2015 Light' },
-  { id: 'classic-2015-dark', label: 'Classic 2015 Dark' },
-  { id: 'retro-2009', label: 'Retro 2009' }
+export const UI_ERAS = [
+  { id: 'era-2005', label: '2005-2008 Classic', years: '2005-2008' },
+  { id: 'era-2009', label: '2009-2011 Retro', years: '2009-2011' },
+  { id: 'era-2012', label: '2012-2014 Cosmic', years: '2012-2014' },
+  { id: 'era-2015', label: '2015-2017 Hitchhiker', years: '2015-2017' },
+  { id: 'era-2018', label: '2018-2021 Polymer', years: '2018-2021' },
+  { id: 'era-2022', label: '2022-Present Modern', years: '2022-Present' }
 ];
+
+export const VALID_SKINS = UI_ERAS.flatMap((era) => [
+  { id: `${era.id}-light`, era: era.id, mode: 'light', label: `${era.label} (Light)` },
+  { id: `${era.id}-dark`, era: era.id, mode: 'dark', label: `${era.label} (Dark)` }
+]);
+
+const LEGACY_SKIN_MAP = {
+  'classic-2015-light': 'era-2015-light',
+  'classic-2015-dark': 'era-2015-dark',
+  'retro-2009': 'era-2009-light'
+};
+
+export function normalizeSkinId(rawSkinId) {
+  if (typeof rawSkinId !== 'string' || !rawSkinId) {
+    return 'era-2015-light';
+  }
+  const mapped = LEGACY_SKIN_MAP[rawSkinId] || rawSkinId;
+  return VALID_SKINS.some((s) => s.id === mapped) ? mapped : 'era-2015-light';
+}
+
+export function parseSkinId(skinId) {
+  const normalized = normalizeSkinId(skinId);
+  const match = VALID_SKINS.find((s) => s.id === normalized);
+  return {
+    id: normalized,
+    era: match ? match.era : 'era-2015',
+    mode: match ? match.mode : 'light'
+  };
+}
+
+export function buildSkinId(eraId, mode) {
+  const safeMode = mode === 'dark' ? 'dark' : 'light';
+  return normalizeSkinId(`${eraId}-${safeMode}`);
+}
 
 const KEYS = {
   YEAR_RANGE: 'tubecapsule.yearRange',
@@ -80,19 +117,17 @@ export function loadSkin() {
   const cfg = getAppConfig();
   try {
     const saved = window.localStorage.getItem(KEYS.SKIN);
-    if (saved && VALID_SKINS.some((s) => s.id === saved)) {
-      return saved;
+    if (saved) {
+      return normalizeSkinId(saved);
     }
   } catch {
     // ignore
   }
-  return VALID_SKINS.some((s) => s.id === cfg.DEFAULT_SKIN)
-    ? cfg.DEFAULT_SKIN
-    : 'classic-2015-light';
+  return normalizeSkinId(cfg.DEFAULT_SKIN);
 }
 
 export function saveSkin(skinId) {
-  const valid = VALID_SKINS.some((s) => s.id === skinId) ? skinId : 'classic-2015-light';
+  const valid = normalizeSkinId(skinId);
   try {
     window.localStorage.setItem(KEYS.SKIN, valid);
   } catch {

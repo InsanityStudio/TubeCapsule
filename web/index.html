@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-skin="classic-2015-light">
+<html lang="en" data-skin="era-2015-light" data-era="era-2015" data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -66,12 +66,26 @@
             History <span id="history-count" class="nav-count">0</span>
           </a>
 
-          <label for="skin-select" class="sr-only">Theme skin</label>
-          <select id="skin-select" class="skin-select" title="Switch classic YouTube skin">
-            <option value="classic-2015-light">Classic 2015 Light</option>
-            <option value="classic-2015-dark">Classic 2015 Dark</option>
-            <option value="retro-2009">Retro 2009</option>
+          <label for="skin-select" class="sr-only">YouTube UI era</label>
+          <select id="skin-select" class="skin-select" title="Switch YouTube UI era (2005-Present)">
+            <option value="era-2005">2005-2008 Classic</option>
+            <option value="era-2009">2009-2011 Retro</option>
+            <option value="era-2012">2012-2014 Cosmic</option>
+            <option value="era-2015">2015-2017 Hitchhiker</option>
+            <option value="era-2018">2018-2021 Polymer</option>
+            <option value="era-2022">2022-Present Modern</option>
           </select>
+
+          <button
+            id="theme-mode-btn"
+            class="icon-action-btn theme-mode-btn"
+            type="button"
+            aria-pressed="false"
+            title="Toggle Light / Dark mode for the selected YouTube UI era"
+          >
+            <span id="theme-mode-icon" aria-hidden="true">&#9728;</span>
+            <span id="theme-mode-label">Light</span>
+          </button>
 
           <div id="desktop-auth-controls" class="desktop-auth-controls" hidden>
             <button

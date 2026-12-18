@@ -1,12 +1,225 @@
 /* ==========================================================================
-   TubeCapsule Web — Classic YouTube Theme Skins & Layout
-   Skins:
-     1. classic-2015-light (default)
-     2. classic-2015-dark
-     3. retro-2009
+   TubeCapsule - Historical YouTube UI Eras (Light & Dark for every era)
+   Based on Web Archive snapshots of YouTube's major design eras:
+     1. era-2005 (2005-2008 Classic Web 2.0) - Light & Dark
+     2. era-2009 (2009-2011 Retro Broadcast) - Light & Dark
+     3. era-2012 (2012-2014 Cosmic Panda / Early Hitchhiker) - Light & Dark
+     4. era-2015 (2015-2017 Hitchhiker Material) - Light & Dark (default)
+     5. era-2018 (2018-2021 Polymer Material) - Light & Dark
+     6. era-2022 (2022-Present Rounded Ambient) - Light & Dark
    ========================================================================== */
 
+/* ---------- 1. 2005-2008 Classic Web 2.0 ---------- */
+[data-skin="era-2005-light"] {
+  --font-main: Arial, Helvetica, sans-serif;
+  --bg-page: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f4f4f4;
+  --bg-elevated: #ffffff;
+  --bg-chip: linear-gradient(180deg, #f8fbff 0%, #dce8f8 100%);
+  --bg-chip-hover: linear-gradient(180deg, #ffffff 0%, #c8dcf5 100%);
+  --bg-chip-active: linear-gradient(180deg, #6293d8 0%, #2c5aa0 100%);
+  --text-chip-active: #ffffff;
+  --bg-input: #ffffff;
+  --bg-btn: linear-gradient(180deg, #ffffff 0%, #dedede 100%);
+  --bg-btn-hover: linear-gradient(180deg, #ffffff 0%, #cccccc 100%);
+  --border-color: #b5b5b5;
+  --border-subtle: #cccccc;
+  --text-primary: #111111;
+  --text-secondary: #444444;
+  --text-muted: #666666;
+  --text-link: #0033cc;
+  --text-link-hover: #001f80;
+  --accent-red: #cc181e;
+  --accent-red-hover: #a50e13;
+  --accent-red-soft: #eef4fc;
+  --shadow-card: none;
+  --shadow-header: none;
+  --thumb-bg: #000000;
+  --card-title-color: #0033cc;
+  --card-title-hover: #001f80;
+  --card-title-decoration: underline;
+  --banner-bg: #ffffcc;
+  --banner-border: #d6c96c;
+  --banner-text: #333300;
+}
+
+[data-skin="era-2005-dark"] {
+  --font-main: Arial, Helvetica, sans-serif;
+  --bg-page: #121212;
+  --bg-surface: #1b1b1b;
+  --bg-surface-alt: #222222;
+  --bg-elevated: #242424;
+  --bg-chip: linear-gradient(180deg, #2a3342 0%, #1c2430 100%);
+  --bg-chip-hover: linear-gradient(180deg, #354257 0%, #253040 100%);
+  --bg-chip-active: linear-gradient(180deg, #4b7ec4 0%, #2b5491 100%);
+  --text-chip-active: #ffffff;
+  --bg-input: #141414;
+  --bg-btn: linear-gradient(180deg, #323232 0%, #202020 100%);
+  --bg-btn-hover: linear-gradient(180deg, #3f3f3f 0%, #2a2a2a 100%);
+  --border-color: #444444;
+  --border-subtle: #333333;
+  --text-primary: #e8e8e8;
+  --text-secondary: #b0b0b0;
+  --text-muted: #8a8a8a;
+  --text-link: #66b2ff;
+  --text-link-hover: #99ccff;
+  --accent-red: #e62117;
+  --accent-red-hover: #ff3b30;
+  --accent-red-soft: rgba(102, 178, 255, 0.16);
+  --shadow-card: none;
+  --shadow-header: none;
+  --thumb-bg: #000000;
+  --card-title-color: #66b2ff;
+  --card-title-hover: #99ccff;
+  --card-title-decoration: underline;
+  --banner-bg: #2a2614;
+  --banner-border: #6b5e28;
+  --banner-text: #f3e4a4;
+}
+
+/* ---------- 2. 2009-2011 Retro Broadcast ---------- */
+[data-skin="era-2009-light"],
+[data-skin="retro-2009"] {
+  --font-main: Arial, Helvetica, sans-serif;
+  --bg-page: #e6e6e6;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f4f4f4;
+  --bg-elevated: #ffffff;
+  --bg-chip: #ececec;
+  --bg-chip-hover: #dddddd;
+  --bg-chip-active: #cc181e;
+  --text-chip-active: #ffffff;
+  --bg-input: #ffffff;
+  --bg-btn: linear-gradient(180deg, #ffffff 0%, #dcdcdc 100%);
+  --bg-btn-hover: linear-gradient(180deg, #ffffff 0%, #cecece 100%);
+  --border-color: #bdbdbd;
+  --border-subtle: #d6d6d6;
+  --text-primary: #222222;
+  --text-secondary: #555555;
+  --text-muted: #666666;
+  --text-link: #0033cc;
+  --text-link-hover: #002299;
+  --accent-red: #cc181e;
+  --accent-red-hover: #a60f14;
+  --accent-red-soft: rgba(204, 24, 30, 0.12);
+  --shadow-card: none;
+  --shadow-header: 0 2px 3px rgba(0, 0, 0, 0.08);
+  --thumb-bg: #000000;
+  --card-title-color: #0033cc;
+  --card-title-hover: #002299;
+  --card-title-decoration: underline;
+  --banner-bg: #ffffcc;
+  --banner-border: #cccc66;
+  --banner-text: #333300;
+}
+
+[data-skin="era-2009-dark"] {
+  --font-main: Arial, Helvetica, sans-serif;
+  --bg-page: #141414;
+  --bg-surface: #1d1d1d;
+  --bg-surface-alt: #242424;
+  --bg-elevated: #262626;
+  --bg-chip: #2b2b2b;
+  --bg-chip-hover: #383838;
+  --bg-chip-active: #cc181e;
+  --text-chip-active: #ffffff;
+  --bg-input: #141414;
+  --bg-btn: linear-gradient(180deg, #333333 0%, #222222 100%);
+  --bg-btn-hover: linear-gradient(180deg, #404040 0%, #2b2b2b 100%);
+  --border-color: #3d3d3d;
+  --border-subtle: #2f2f2f;
+  --text-primary: #eaeaea;
+  --text-secondary: #b0b0b0;
+  --text-muted: #888888;
+  --text-link: #66b2ff;
+  --text-link-hover: #99ccff;
+  --accent-red: #e62117;
+  --accent-red-hover: #ff3b30;
+  --accent-red-soft: rgba(230, 33, 23, 0.2);
+  --shadow-card: none;
+  --shadow-header: 0 2px 4px rgba(0, 0, 0, 0.45);
+  --thumb-bg: #000000;
+  --card-title-color: #66b2ff;
+  --card-title-hover: #99ccff;
+  --card-title-decoration: underline;
+  --banner-bg: #292512;
+  --banner-border: #665b26;
+  --banner-text: #f3e29a;
+}
+
+/* ---------- 3. 2012-2014 Cosmic Panda / Early Hitchhiker ---------- */
+[data-skin="era-2012-light"] {
+  --font-main: Arial, "Roboto", Helvetica, sans-serif;
+  --bg-page: #ebebeb;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f5f5f5;
+  --bg-elevated: #ffffff;
+  --bg-chip: #e8e8e8;
+  --bg-chip-hover: #dcdcdc;
+  --bg-chip-active: #cc181e;
+  --text-chip-active: #ffffff;
+  --bg-input: #ffffff;
+  --bg-btn: #f4f4f4;
+  --bg-btn-hover: #e8e8e8;
+  --border-color: #d3d3d3;
+  --border-subtle: #e2e2e2;
+  --text-primary: #222222;
+  --text-secondary: #555555;
+  --text-muted: #777777;
+  --text-link: #1b7fcc;
+  --text-link-hover: #145e99;
+  --accent-red: #cc181e;
+  --accent-red-hover: #b31217;
+  --accent-red-soft: rgba(204, 24, 30, 0.1);
+  --shadow-card: 0 1px 1px rgba(0, 0, 0, 0.06);
+  --shadow-header: 0 1px 0 #d3d3d3;
+  --thumb-bg: #111111;
+  --card-title-color: #1b7fcc;
+  --card-title-hover: #145e99;
+  --card-title-decoration: underline;
+  --banner-bg: #fff8e6;
+  --banner-border: #e6d099;
+  --banner-text: #59440a;
+}
+
+[data-skin="era-2012-dark"] {
+  --font-main: Arial, "Roboto", Helvetica, sans-serif;
+  --bg-page: #161616;
+  --bg-surface: #202020;
+  --bg-surface-alt: #262626;
+  --bg-elevated: #292929;
+  --bg-chip: #2d2d2d;
+  --bg-chip-hover: #3b3b3b;
+  --bg-chip-active: #cc181e;
+  --text-chip-active: #ffffff;
+  --bg-input: #141414;
+  --bg-btn: #2a2a2a;
+  --bg-btn-hover: #363636;
+  --border-color: #363636;
+  --border-subtle: #2b2b2b;
+  --text-primary: #ececec;
+  --text-secondary: #a8a8a8;
+  --text-muted: #848484;
+  --text-link: #4da6ff;
+  --text-link-hover: #7cc0ff;
+  --accent-red: #e62117;
+  --accent-red-hover: #ff3329;
+  --accent-red-soft: rgba(230, 33, 23, 0.18);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-header: 0 1px 0 #333333;
+  --thumb-bg: #000000;
+  --card-title-color: #4da6ff;
+  --card-title-hover: #7cc0ff;
+  --card-title-decoration: underline;
+  --banner-bg: #262112;
+  --banner-border: #5a4b1e;
+  --banner-text: #f3dc98;
+}
+
+/* ---------- 4. 2015-2017 Hitchhiker Material (Default) ---------- */
 :root,
+[data-skin="era-2015-light"],
 [data-skin="classic-2015-light"] {
   --font-main: "Roboto", Arial, Helvetica, sans-serif;
   --bg-page: #f1f1f1;
@@ -41,6 +254,7 @@
   --banner-text: #59440a;
 }
 
+[data-skin="era-2015-dark"],
 [data-skin="classic-2015-dark"] {
   --font-main: "Roboto", Arial, Helvetica, sans-serif;
   --bg-page: #0f0f0f;
@@ -75,38 +289,142 @@
   --banner-text: #f3dc98;
 }
 
-[data-skin="retro-2009"] {
-  --font-main: Arial, Helvetica, sans-serif;
-  --bg-page: #e6e6e6;
+/* ---------- 5. 2018-2021 Polymer Material ---------- */
+[data-skin="era-2018-light"] {
+  --font-main: "Roboto", Arial, Helvetica, sans-serif;
+  --bg-page: #f9f9f9;
   --bg-surface: #ffffff;
-  --bg-surface-alt: #f4f4f4;
+  --bg-surface-alt: #f9f9f9;
   --bg-elevated: #ffffff;
-  --bg-chip: #ececec;
-  --bg-chip-hover: #dddddd;
-  --bg-chip-active: #cc181e;
+  --bg-chip: rgba(0, 0, 0, 0.05);
+  --bg-chip-hover: rgba(0, 0, 0, 0.1);
+  --bg-chip-active: #030303;
   --text-chip-active: #ffffff;
   --bg-input: #ffffff;
-  --bg-btn: linear-gradient(180deg, #ffffff 0%, #dcdcdc 100%);
-  --bg-btn-hover: linear-gradient(180deg, #ffffff 0%, #cecece 100%);
-  --border-color: #bdbdbd;
-  --border-subtle: #d6d6d6;
-  --text-primary: #222222;
-  --text-secondary: #555555;
-  --text-muted: #666666;
-  --text-link: #0033cc;
-  --text-link-hover: #002299;
-  --accent-red: #cc181e;
-  --accent-red-hover: #a60f14;
-  --accent-red-soft: rgba(204, 24, 30, 0.12);
+  --bg-btn: #f8f8f8;
+  --bg-btn-hover: #ececec;
+  --border-color: #d9d9d9;
+  --border-subtle: #e5e5e5;
+  --text-primary: #030303;
+  --text-secondary: #606060;
+  --text-muted: #606060;
+  --text-link: #065fd4;
+  --text-link-hover: #054eb0;
+  --accent-red: #ff0000;
+  --accent-red-hover: #cc0000;
+  --accent-red-soft: rgba(255, 0, 0, 0.09);
   --shadow-card: none;
-  --shadow-header: 0 2px 3px rgba(0, 0, 0, 0.08);
+  --shadow-header: 0 1px 0 #e5e5e5;
   --thumb-bg: #000000;
-  --card-title-color: #0033cc;
-  --card-title-hover: #002299;
-  --card-title-decoration: underline;
-  --banner-bg: #ffffcc;
-  --banner-border: #cccc66;
-  --banner-text: #333300;
+  --card-title-color: #030303;
+  --card-title-hover: #030303;
+  --card-title-decoration: none;
+  --banner-bg: #fff8e6;
+  --banner-border: #e6d099;
+  --banner-text: #59440a;
+}
+
+[data-skin="era-2018-dark"] {
+  --font-main: "Roboto", Arial, Helvetica, sans-serif;
+  --bg-page: #181818;
+  --bg-surface: #212121;
+  --bg-surface-alt: #202020;
+  --bg-elevated: #282828;
+  --bg-chip: rgba(255, 255, 255, 0.1);
+  --bg-chip-hover: rgba(255, 255, 255, 0.18);
+  --bg-chip-active: #ffffff;
+  --text-chip-active: #030303;
+  --bg-input: #121212;
+  --bg-btn: #2c2c2c;
+  --bg-btn-hover: #3a3a3a;
+  --border-color: #383838;
+  --border-subtle: #303030;
+  --text-primary: #ffffff;
+  --text-secondary: #aaaaaa;
+  --text-muted: #aaaaaa;
+  --text-link: #3ea6ff;
+  --text-link-hover: #65b8ff;
+  --accent-red: #ff0000;
+  --accent-red-hover: #ff3333;
+  --accent-red-soft: rgba(255, 0, 0, 0.18);
+  --shadow-card: none;
+  --shadow-header: 0 1px 0 #303030;
+  --thumb-bg: #000000;
+  --card-title-color: #ffffff;
+  --card-title-hover: #ffffff;
+  --card-title-decoration: none;
+  --banner-bg: #262112;
+  --banner-border: #5a4b1e;
+  --banner-text: #f3dc98;
+}
+
+/* ---------- 6. 2022-Present Rounded Ambient ---------- */
+[data-skin="era-2022-light"] {
+  --font-main: "Roboto", Arial, Helvetica, sans-serif;
+  --bg-page: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f8f8f8;
+  --bg-elevated: #f2f2f2;
+  --bg-chip: #f2f2f2;
+  --bg-chip-hover: #e5e5e5;
+  --bg-chip-active: #0f0f0f;
+  --text-chip-active: #ffffff;
+  --bg-input: #ffffff;
+  --bg-btn: #f2f2f2;
+  --bg-btn-hover: #e5e5e5;
+  --border-color: #d3d3d3;
+  --border-subtle: #e5e5e5;
+  --text-primary: #0f0f0f;
+  --text-secondary: #606060;
+  --text-muted: #606060;
+  --text-link: #065fd4;
+  --text-link-hover: #054eb0;
+  --accent-red: #ff0033;
+  --accent-red-hover: #d9002b;
+  --accent-red-soft: rgba(255, 0, 51, 0.1);
+  --shadow-card: none;
+  --shadow-header: none;
+  --thumb-bg: #000000;
+  --card-title-color: #0f0f0f;
+  --card-title-hover: #0f0f0f;
+  --card-title-decoration: none;
+  --banner-bg: #fff8e6;
+  --banner-border: #e6d099;
+  --banner-text: #59440a;
+}
+
+[data-skin="era-2022-dark"] {
+  --font-main: "Roboto", Arial, Helvetica, sans-serif;
+  --bg-page: #0f0f0f;
+  --bg-surface: #0f0f0f;
+  --bg-surface-alt: #161616;
+  --bg-elevated: #272727;
+  --bg-chip: rgba(255, 255, 255, 0.1);
+  --bg-chip-hover: rgba(255, 255, 255, 0.2);
+  --bg-chip-active: #f1f1f1;
+  --text-chip-active: #0f0f0f;
+  --bg-input: #121212;
+  --bg-btn: rgba(255, 255, 255, 0.1);
+  --bg-btn-hover: rgba(255, 255, 255, 0.2);
+  --border-color: #303030;
+  --border-subtle: #272727;
+  --text-primary: #f1f1f1;
+  --text-secondary: #aaaaaa;
+  --text-muted: #aaaaaa;
+  --text-link: #3ea6ff;
+  --text-link-hover: #65b8ff;
+  --accent-red: #ff0033;
+  --accent-red-hover: #ff335c;
+  --accent-red-soft: rgba(255, 0, 51, 0.18);
+  --shadow-card: none;
+  --shadow-header: none;
+  --thumb-bg: #000000;
+  --card-title-color: #f1f1f1;
+  --card-title-hover: #ffffff;
+  --card-title-decoration: none;
+  --banner-bg: #262112;
+  --banner-border: #5a4b1e;
+  --banner-text: #f3dc98;
 }
 
 /* ---------- Base Reset ---------- */
@@ -1649,4 +1967,257 @@ button {
   flex-wrap: wrap;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* ==========================================================================
+   Era-Specific Structural & Chrome Overrides (Web Archive Faithful Details)
+   ========================================================================== */
+
+/* 2005-2008 Classic Web 2.0: compact portal width, glossy blue tabs, framed thumbs, chunky silver player */
+[data-era="era-2005"] .masthead-inner,
+[data-era="era-2005"] .capsule-bar-inner,
+[data-era="era-2005"] .main-container,
+[data-era="era-2005"] .site-footer {
+  max-width: 1080px;
+}
+
+[data-era="era-2005"] .capsule-bar {
+  background: var(--banner-bg);
+  border-bottom: 1px solid var(--banner-border);
+}
+
+[data-era="era-2005"] .topic-chip {
+  border-radius: 4px 4px 0 0;
+  border: 1px solid var(--border-color);
+  font-weight: 700;
+}
+
+[data-era="era-2005"] .video-shelf,
+[data-era="era-2005"] .watch-card,
+[data-era="era-2005"] .watch-sidebar {
+  border: 1px solid var(--border-color);
+}
+
+[data-era="era-2005"] .thumb-link,
+[data-era="era-2005"] .related-thumb {
+  padding: 2px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+}
+
+[data-era="era-2005"] .card-title {
+  font-size: 13px;
+}
+
+[data-skin="era-2005-light"] .retro-controls {
+  background: linear-gradient(180deg, #e7e7e7 0%, #c6c6c6 50%, #b5b5b5 100%);
+  border-top: 1px solid #999999;
+  color: #222222;
+}
+
+[data-skin="era-2005-light"] .ctrl-btn,
+[data-skin="era-2005-light"] .time-display {
+  color: #222222;
+}
+
+[data-skin="era-2005-light"] .ctrl-btn:hover {
+  background: rgba(0, 0, 0, 0.1);
+  color: #000000;
+}
+
+[data-skin="era-2005-light"] .speed-select {
+  background: #ffffff;
+  color: #222222;
+  border-color: #8f8f8f;
+}
+
+[data-skin="era-2005-light"] .scrubber-track {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+[data-skin="era-2005-dark"] .retro-controls {
+  background: linear-gradient(180deg, #3c3c3c 0%, #262626 50%, #1c1c1c 100%);
+  border-top: 1px solid #525252;
+}
+
+[data-era="era-2005"] .scrubber-thumb {
+  border-radius: 1px;
+  width: 10px;
+  height: 12px;
+}
+
+/* 2009-2011 Retro Broadcast: modular boxed sections, beveled buttons, classic dark-silver bar */
+[data-era="era-2009"] .masthead-inner,
+[data-era="era-2009"] .capsule-bar-inner,
+[data-era="era-2009"] .main-container,
+[data-era="era-2009"] .site-footer {
+  max-width: 1160px;
+}
+
+[data-era="era-2009"] .topic-chip,
+[data-era="era-2009"] .era-preset-btn,
+[data-era="era-2009"] .icon-action-btn,
+[data-era="era-2009"] .watch-action-btn,
+[data-era="era-2009"] .load-more-btn {
+  border-radius: 3px;
+}
+
+[data-skin="era-2009-light"] .retro-controls {
+  background: linear-gradient(180deg, #dcdcdc 0%, #b8b8b8 100%);
+  border-top: 1px solid #8e8e8e;
+  color: #1f1f1f;
+}
+
+[data-skin="era-2009-light"] .ctrl-btn,
+[data-skin="era-2009-light"] .time-display {
+  color: #1f1f1f;
+}
+
+[data-skin="era-2009-light"] .ctrl-btn:hover {
+  background: rgba(0, 0, 0, 0.1);
+  color: #000000;
+}
+
+[data-skin="era-2009-light"] .speed-select {
+  background: #f5f5f5;
+  color: #1f1f1f;
+  border-color: #888888;
+}
+
+[data-skin="era-2009-light"] .scrubber-track {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+[data-skin="era-2009-dark"] .retro-controls {
+  background: linear-gradient(180deg, #353535 0%, #1d1d1d 100%);
+  border-top: 1px solid #494949;
+}
+
+/* 2012-2014 Cosmic Panda / Early Hitchhiker: flat crisp UI, red active underlines, matte dark player */
+[data-era="era-2012"] .nav-link-btn.active {
+  background: transparent;
+  border-bottom: 2px solid var(--accent-red);
+  border-radius: 0;
+}
+
+[data-era="era-2012"] .topic-chip {
+  border-radius: 2px;
+}
+
+[data-era="era-2012"] .retro-controls {
+  background: #1b1b1b;
+  border-top: 1px solid #303030;
+}
+
+/* 2018-2021 Polymer Material: borderless grid, pill chips, bold monochrome titles, circular avatars */
+[data-era="era-2018"] .video-shelf {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 4px 0;
+}
+
+[data-era="era-2018"] .topic-chip {
+  border-radius: 16px;
+  padding: 0 13px;
+  border: 1px solid var(--border-subtle);
+}
+
+[data-era="era-2018"] .channel-avatar {
+  border-radius: 50%;
+}
+
+[data-era="era-2018"] .card-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-era="era-2018"] .scrubber-played {
+  background: #ff0000;
+}
+
+[data-era="era-2018"] .scrubber-thumb {
+  background: #ff0000;
+  border-color: #ff0000;
+}
+
+/* 2022-Present Rounded Ambient: 12px rounded thumbnails, pill search & buttons, circular avatars, ambient glow */
+[data-era="era-2022"] .video-shelf {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 4px 0;
+}
+
+[data-era="era-2022"] .thumb-link {
+  border-radius: 12px;
+  border: none;
+}
+
+[data-era="era-2022"] .related-thumb {
+  border-radius: 8px;
+  border: none;
+}
+
+[data-era="era-2022"] .thumb-duration,
+[data-era="era-2022"] .thumb-year-tag {
+  border-radius: 4px;
+}
+
+[data-era="era-2022"] .search-input {
+  border-radius: 20px 0 0 20px;
+  padding-left: 14px;
+}
+
+[data-era="era-2022"] .search-submit-btn {
+  border-radius: 0 20px 20px 0;
+}
+
+[data-era="era-2022"] .topic-chip,
+[data-era="era-2022"] .era-preset-btn {
+  border-radius: 8px;
+  border: none;
+}
+
+[data-era="era-2022"] .icon-action-btn,
+[data-era="era-2022"] .skin-select,
+[data-era="era-2022"] .year-select,
+[data-era="era-2022"] .shuffle-btn,
+[data-era="era-2022"] .watch-action-btn,
+[data-era="era-2022"] .load-more-btn,
+[data-era="era-2022"] .nav-link-btn {
+  border-radius: 18px;
+}
+
+[data-era="era-2022"] .watch-card,
+[data-era="era-2022"] .watch-sidebar {
+  border-radius: 12px;
+}
+
+[data-era="era-2022"] .retro-player {
+  border-radius: 12px;
+  overflow: hidden;
+  border-color: var(--border-subtle);
+}
+
+[data-skin="era-2022-dark"] .retro-player {
+  box-shadow: 0 0 56px rgba(255, 0, 51, 0.14);
+}
+
+[data-era="era-2022"] .channel-avatar {
+  border-radius: 50%;
+}
+
+[data-era="era-2022"] .card-title {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+[data-era="era-2022"] .scrubber-played {
+  background: linear-gradient(90deg, #ff0033 0%, #ff2768 100%);
+}
+
+[data-era="era-2022"] .scrubber-thumb {
+  background: #ff0033;
+  border-color: #ff0033;
 }
