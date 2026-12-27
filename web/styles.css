@@ -2938,3 +2938,28 @@ html.player-pseudo-fullscreen body {
   width: 16px;
   height: 16px;
 }
+
+/* ---------- Sleep timer: a native picker laid invisibly over its button ---------- */
+.sleep-control {
+  position: relative;
+  cursor: pointer;
+}
+
+.sleep-control select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.sleep-control:focus-within {
+  outline: 2px solid var(--text-link);
+  outline-offset: 1px;
+}
+
+.sleep-control.is-active .sleep-label {
+  font-variant-numeric: tabular-nums;
+}

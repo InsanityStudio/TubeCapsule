@@ -225,3 +225,33 @@ test("UI uses SVG icons, not symbols iOS renders as emoji", async () => {
     }
   }
 });
+
+test('Sleep timer expires once, survives late ticks, and can be replaced or cancelled', async () => {
+  const { createSleepTimer } = await import('../js/sleep-timer.js');
+  let time = 0;
+  let expired = 0;
+  const timer = createSleepTimer({ now: () => time, onExpire: () => (expired += 1) });
+
+  timer.set(15);
+  time += 60000;
+  timer.tick();
+  assert.equal(timer.remainingSeconds(), 14 * 60);
+  assert.equal(expired, 0);
+
+  timer.set(30);
+  time += 20 * 60000;
+  timer.tick();
+  assert.equal(expired, 0, 'the replaced 15 minute timer must not fire');
+
+  time += 60 * 60000; // e.g. the phone was asleep well past the deadline
+  timer.tick();
+  timer.tick();
+  assert.equal(expired, 1);
+  assert.equal(timer.minutes, 0);
+
+  timer.set(15);
+  timer.set(0);
+  time += 60 * 60000;
+  timer.tick();
+  assert.equal(expired, 1);
+});

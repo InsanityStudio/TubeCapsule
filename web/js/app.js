@@ -6,6 +6,7 @@
  */
 
 import { icon, mountIcons } from './icons.js';
+import { SLEEP_OPTIONS_MINUTES, createSleepTimer } from './sleep-timer.js';
 import {
   checkWorkerHealth,
   fetchHomepageFeed,
@@ -84,6 +85,11 @@ const appState = {
   route: { name: 'home' },
   desktopSignedIn: null
 };
+
+const sleepTimer = createSleepTimer({
+  onChange: syncSleepUi,
+  onExpire: () => appState.activePlayer?.pause()
+});
 
 // DOM references
 const dom = {
@@ -921,6 +927,30 @@ async function loadWatchView(videoId, invalid = false) {
   }
 }
 
+function syncSleepUi() {
+  const control = document.getElementById('sleep-control');
+  if (!control) return;
+  const active = sleepTimer.minutes > 0;
+  control.classList.toggle('is-active', active);
+  control.querySelector('.sleep-label').textContent = active
+    ? `Sleep ${formatDuration(sleepTimer.remainingSeconds())}`
+    : 'Sleep timer';
+  const select = control.querySelector('select');
+  // Only write on change so an open picker is not disturbed every second.
+  if (select.value !== String(sleepTimer.minutes)) select.value = String(sleepTimer.minutes);
+}
+
+function renderSleepControl() {
+  const options = SLEEP_OPTIONS_MINUTES.map((m) => `<option value="${m}">${m} minutes</option>`).join('');
+  return `
+    <label id="sleep-control" class="watch-action-btn sleep-control" title="Pause playback after a set time">
+      ${icon('moon')}
+      <span class="sleep-label">Sleep timer</span>
+      <select aria-label="Sleep timer"><option value="0">Off</option>${options}</select>
+    </label>
+  `;
+}
+
 function renderWatchPage(video) {
   const { startYear, endYear } = appState.yearRange;
   const favorited = isFavorite(video.id);
@@ -956,6 +986,7 @@ function renderWatchPage(video) {
             <span>${icon(favorited ? 'star' : 'starOutline')}</span>
             <span>${favorited ? 'Saved' : 'Favorite'}</span>
           </button>
+          ${renderSleepControl()}
           <button type="button" id="watch-share-btn" class="watch-action-btn">Share Link</button>
           <a class="watch-action-btn" href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">
             Open on YouTube ${icon('external')}
@@ -1024,6 +1055,11 @@ function renderWatchPage(video) {
     favBtn.innerHTML = `<span>${icon(res.favorited ? 'star' : 'starOutline')}</span><span>${res.favorited ? 'Saved' : 'Favorite'}</span>`;
     syncLibraryCounts();
   });
+
+  document.querySelector('#sleep-control select')?.addEventListener('change', (e) => {
+    sleepTimer.set(Number(e.target.value));
+  });
+  syncSleepUi();
 
   // Share button
   const shareBtn = document.getElementById('watch-share-btn');

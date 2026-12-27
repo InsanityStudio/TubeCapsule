@@ -305,6 +305,7 @@ export function createRetroPlayer({
     fallbackTitle.textContent = title;
     fallbackMsg.textContent = message;
     fallbackOverlay.hidden = false;
+    root.classList.remove('awaiting-first-tap');
   }
 
   function updatePlayIcons() {
@@ -740,6 +741,13 @@ export function createRetroPlayer({
   return {
     seekTo,
     togglePlayPause,
+    pause() {
+      if (fallbackMode && desktopApi) {
+        if (isPlaying) togglePlayPause();
+      } else if (ytPlayer && ready) {
+        ytPlayer.pauseVideo();
+      }
+    },
     destroy() {
       destroyed = true;
       setPseudoFullscreen(false);
