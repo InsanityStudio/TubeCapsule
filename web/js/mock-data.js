@@ -392,18 +392,6 @@ const RAW_DEMO_CATALOG = [
       'Whatever it takes. Official theatrical trailer for Avengers: Endgame.'
   },
   {
-    id: 'M_eYSuPKPqw',
-    title: 'history of the entire world, i guess',
-    channelTitle: 'bill wurtz',
-    publishedAt: '2017-05-10T19:00:00Z',
-    durationSeconds: 1165,
-    viewCount: 175000000,
-    topic: 'Comedy',
-    tags: ['bill wurtz', 'history', 'comedy', 'animation', '2017'],
-    description:
-      'A musical, lightning-fast, surreal tour through 13.8 billion years of cosmic and human history.\n\n0:00 Space dust\n4:12 The sun is a deadly laser\n9:30 Trade routes'
-  },
-  {
     id: 'aircAruvnKk',
     title: 'But what is a neural network? | Deep learning chapter 1',
     channelTitle: '3Blue1Brown',
@@ -586,18 +574,6 @@ const RAW_DEMO_CATALOG = [
     tags: ['engineering', 'internet', 'ocean', 'documentary', '2025'],
     description:
       'Following specialized cable-laying vessels across the Atlantic floor.'
-  },
-  {
-    id: 'rUWxSEwctFU',
-    title: 'Indie Pixel RPG Showcase - 2-Minute Speed Preview',
-    channelTitle: 'Pixel Arcade',
-    publishedAt: '2025-08-22T18:00:00Z',
-    durationSeconds: 124,
-    viewCount: 1900000,
-    topic: 'Gaming',
-    tags: ['indie', 'rpg', 'pixel art', 'gaming', '2025', 'short'],
-    description:
-      'Rapid-fire highlights of upcoming retro-styled pixel RPGs.'
   },
   {
     id: 'fJ9rUzIMcZQ',

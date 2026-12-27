@@ -49,6 +49,11 @@ function loadYouTubeIframeApi() {
       };
       document.head.appendChild(script);
     }
+  }).catch((err) => {
+    // Allow the next video to retry instead of caching a one-off network failure.
+    ytApiPromise = null;
+    document.querySelector('script[src*="youtube.com/iframe_api"]')?.remove();
+    throw err;
   });
 
   return ytApiPromise;
@@ -80,8 +85,13 @@ export function createRetroPlayer({
     // ignore storage errors
   }
 
+  // Mobile browsers only start audible playback from a tap inside YouTube's own iframe,
+  // so the Clean View shield must stay out of the way until the video has played once.
+  const isTouch =
+    !window.tubeCapsuleDesktop && Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
+
   container.innerHTML = `
-    <div class="retro-player ${cleanMode ? 'clean-mode' : ''}" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
+    <div class="retro-player ${cleanMode ? 'clean-mode' : ''} ${isTouch ? 'is-touch awaiting-first-tap' : ''}" id="retro-player-root" tabindex="0" aria-label="TubeCapsule retro video player">
       <div class="player-stage">
         <div class="player-iframe-host" id="yt-iframe-host"></div>
         <div
@@ -105,6 +115,8 @@ export function createRetroPlayer({
           </a>
         </div>
       </div>
+
+      <div class="player-tap-hint" role="status">Tap the video to start</div>
 
       <div class="retro-controls" id="retro-controls">
         <div
@@ -484,7 +496,17 @@ export function createRetroPlayer({
     speedSelect.value = String(numeric);
   }
 
+  function setPseudoFullscreen(enabled) {
+    root.classList.toggle('pseudo-fullscreen', enabled);
+    document.documentElement.classList.toggle('player-pseudo-fullscreen', enabled);
+  }
+
   function toggleFullscreen() {
+    // iPhone Safari has no element fullscreen API, so fill the viewport with CSS instead.
+    if (typeof root.requestFullscreen !== 'function') {
+      setPseudoFullscreen(!root.classList.contains('pseudo-fullscreen'));
+      return;
+    }
     if (document.fullscreenElement === root) {
       document.exitFullscreen?.().catch(() => {});
     } else {
@@ -581,6 +603,10 @@ export function createRetroPlayer({
     seekTo(frac * duration);
   });
 
+  scrubberWrap.addEventListener('pointercancel', () => {
+    isDraggingScrubber = false;
+  });
+
   // Keyboard shortcuts handler (ignored inside text fields)
   function onKeyDown(e) {
     if (destroyed) return;
@@ -645,7 +671,7 @@ export function createRetroPlayer({
     .then((YT) => {
       if (destroyed) return;
       const playerVars = {
-        autoplay: 1,
+        autoplay: isTouch ? 0 : 1,
         controls: 0,
         rel: 0,
         modestbranding: 1,
@@ -672,6 +698,7 @@ export function createRetroPlayer({
             updateVolumeIcons(ev.target.isMuted?.() || false, vol);
             renderProgress(0, duration, 0);
             progressTimer = window.setInterval(syncFromPlayer, 250);
+            if (isTouch) return;
             try {
               ev.target.playVideo?.();
             } catch {
@@ -682,6 +709,7 @@ export function createRetroPlayer({
             if (destroyed) return;
             const state = ev.data;
             isPlaying = state === YT.PlayerState.PLAYING;
+            if (isPlaying) root.classList.remove('awaiting-first-tap');
             updatePlayIcons();
             syncFromPlayer();
           },
@@ -713,6 +741,7 @@ export function createRetroPlayer({
     togglePlayPause,
     destroy() {
       destroyed = true;
+      setPseudoFullscreen(false);
       window.clearInterval(progressTimer);
       window.clearTimeout(clickTimeout);
       window.removeEventListener('keydown', onKeyDown);

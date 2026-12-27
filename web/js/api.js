@@ -218,6 +218,47 @@ function pickTopicQuery(topic, shuffleSeed = 0) {
   return seeds[idx];
 }
 
+const REQUEST_TIMEOUT_MS = 10000;
+const ARCHIVE_TOKEN_PREFIX = 'archive:';
+const ARCHIVE_NOTICE =
+  "Live YouTube search isn't responding right now, so these videos come from the built-in archive.";
+
+async function fetchWithTimeout(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    // Read the body inside the timeout so a stalled response cannot hang the page.
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('The video service took too long to respond.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Serves built-in archive videos when the Worker is configured but failing.
+ * Page tokens are prefixed so they are never sent to the Worker as continuations.
+ */
+function searchArchive(options, continuation = '') {
+  const offset = Number.parseInt(continuation.slice(ARCHIVE_TOKEN_PREFIX.length), 10) || 0;
+  const res = searchDemoCatalog({ ...options, shuffle: false, offset });
+  return {
+    ...res,
+    source: 'archive',
+    notice: ARCHIVE_NOTICE,
+    continuation: res.continuation ? `${ARCHIVE_TOKEN_PREFIX}${res.continuation}` : null
+  };
+}
+
 export function isDemoMode() {
   return !getEffectiveWorkerUrl();
 }
@@ -270,16 +311,35 @@ export async function fetchHomepageFeed({
     });
   }
 
-  const query = pickTopicQuery(topic, shuffleSeed);
-  const data = await fetchWorkerSearch({
-    workerUrl,
-    query,
+  const archiveOptions = {
+    topic,
     startYear: bounds.startYear,
     endYear: bounds.endYear,
     shorts,
-    continuation,
-    maxResults: Math.max(cfg.PAGE_SIZE || 12, 20)
-  });
+    limit: cfg.PAGE_SIZE
+  };
+  if (continuation.startsWith(ARCHIVE_TOKEN_PREFIX)) {
+    return searchArchive(archiveOptions, continuation);
+  }
+
+  const query = pickTopicQuery(topic, shuffleSeed);
+  let data;
+  try {
+    data = await fetchWorkerSearch({
+      workerUrl,
+      query,
+      startYear: bounds.startYear,
+      endYear: bounds.endYear,
+      shorts,
+      continuation,
+      maxResults: Math.max(cfg.PAGE_SIZE || 12, 20)
+    });
+  } catch (err) {
+    if (continuation) throw err;
+    const archive = searchArchive(archiveOptions);
+    if (!archive.videos.length) throw err;
+    return archive;
+  }
 
   if (Array.isArray(data.videos)) {
     const filtered = filterRelevantVideos(data.videos, topic === 'All' ? '' : topic);
@@ -321,15 +381,35 @@ export async function searchVideos({
     });
   }
 
-  const data = await fetchWorkerSearch({
-    workerUrl,
+  const archiveOptions = {
     query: cleanQuery,
+    topic: 'All',
     startYear: bounds.startYear,
     endYear: bounds.endYear,
     shorts,
-    continuation,
-    maxResults: cfg.PAGE_SIZE
-  });
+    limit: cfg.PAGE_SIZE
+  };
+  if (continuation.startsWith(ARCHIVE_TOKEN_PREFIX)) {
+    return searchArchive(archiveOptions, continuation);
+  }
+
+  let data;
+  try {
+    data = await fetchWorkerSearch({
+      workerUrl,
+      query: cleanQuery,
+      startYear: bounds.startYear,
+      endYear: bounds.endYear,
+      shorts,
+      continuation,
+      maxResults: cfg.PAGE_SIZE
+    });
+  } catch (err) {
+    if (continuation) throw err;
+    const archive = searchArchive(archiveOptions);
+    if (!archive.videos.length) throw err;
+    return archive;
+  }
 
   if (Array.isArray(data.videos)) {
     const filtered = filterRelevantVideos(data.videos, cleanQuery);
@@ -359,39 +439,36 @@ async function fetchWorkerSearch({
     url.searchParams.set('continuation', continuation);
   }
 
-  const res = await fetch(url.toString(), {
-    method: 'GET',
-    headers: { Accept: 'application/json' }
-  });
-
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    throw new Error(errBody.error || `Search request failed (${res.status})`);
+  const res = await fetchWithTimeout(url.toString());
+  if (!res.ok || !res.data) {
+    throw new Error(res.data?.error || `Search request failed (${res.status})`);
   }
-
-  return res.json();
+  return res.data;
 }
 
 /**
  * Fetches metadata for a single video by ID.
- * Checks Worker first if configured, then Demo catalog, Favorites, and History snapshots.
+ * Checks Worker first if configured, then `knownVideo` (the card that was tapped),
+ * Demo catalog, Favorites, and History snapshots.
  */
-export async function fetchVideoById(videoId) {
+export async function fetchVideoById(videoId, knownVideo = null) {
   const workerUrl = getEffectiveWorkerUrl();
 
   if (workerUrl) {
     const url = new URL(`${workerUrl}/api/video`);
     url.searchParams.set('id', videoId);
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      headers: { Accept: 'application/json' }
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.video) {
+    try {
+      const { ok, data } = await fetchWithTimeout(url.toString());
+      if (ok && data?.video) {
         return { source: data.source || 'worker', video: data.video };
       }
+    } catch {
+      // Metadata is optional: fall through so the video can still play.
     }
+  }
+
+  if (knownVideo && knownVideo.id === videoId) {
+    return { source: 'local', video: knownVideo };
   }
 
   const demoMatch = getDemoVideoById(videoId);
@@ -432,7 +509,7 @@ export async function fetchRelatedVideos({ video, startYear, endYear, limit = 10
   const bounds = buildDateBounds(startYear, endYear);
   const workerUrl = getEffectiveWorkerUrl();
 
-  if (!workerUrl) {
+  const relatedFromArchive = () => {
     const primary = searchDemoCatalog({
       topic: video?.topic || 'All',
       startYear: bounds.startYear,
@@ -459,7 +536,9 @@ export async function fetchRelatedVideos({ video, startYear, endYear, limit = 10
       }
     }
     return related.slice(0, limit);
-  }
+  };
+
+  if (!workerUrl) return relatedFromArchive();
 
   // Extract concise keywords from the video title for related search in the same era
   const titleKeywords = stripDateFilters(video?.title || '')
@@ -469,15 +548,20 @@ export async function fetchRelatedVideos({ video, startYear, endYear, limit = 10
     .slice(0, 4)
     .join(' ');
 
-  const data = await fetchWorkerSearch({
-    workerUrl,
-    query: titleKeywords || 'retro gaming',
-    startYear: bounds.startYear,
-    endYear: bounds.endYear,
-    shorts: false,
-    continuation: '',
-    maxResults: Math.max(limit + 6, 16)
-  });
+  let data;
+  try {
+    data = await fetchWorkerSearch({
+      workerUrl,
+      query: titleKeywords || 'retro gaming',
+      startYear: bounds.startYear,
+      endYear: bounds.endYear,
+      shorts: false,
+      continuation: '',
+      maxResults: Math.max(limit + 6, 16)
+    });
+  } catch {
+    return relatedFromArchive();
+  }
 
   const relevant = filterRelevantVideos(data.videos || [], titleKeywords);
   const pool = relevant.length > 0 ? relevant : data.videos || [];

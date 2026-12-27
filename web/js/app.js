@@ -73,6 +73,7 @@ const appState = {
   loading: false,
   loadingMore: false,
   error: null,
+  notice: '',
   lastSource: 'demo',
 
   // Active watch player instance
@@ -411,6 +412,16 @@ function renderVideoCard(video, { showRemoveHistory = false, showRemoveFav = fal
   `;
 }
 
+function renderFeedNotice() {
+  if (!appState.notice || appState.loading || appState.error) return '';
+  return `
+    <div class="feed-notice" role="status">
+      <span>${escapeHtml(appState.notice)}</span>
+      <button type="button" class="icon-action-btn" id="retry-feed-btn">Try Again</button>
+    </div>
+  `;
+}
+
 function renderSkeletonGrid(count = 8) {
   let cards = '';
   for (let i = 0; i < count; i += 1) {
@@ -471,9 +482,14 @@ async function loadHomeView({ append = false } = {}) {
   const { startYear, endYear } = appState.yearRange;
   document.title = `TubeCapsule (${startYear}–${endYear}) — Classic YouTube Archive`;
 
+  const request = {};
+  appState.feedRequest = request;
+  const isStale = () => appState.feedRequest !== request;
+
   if (!append) {
     appState.loading = true;
     appState.error = null;
+    appState.notice = '';
     appState.videos = [];
     appState.continuation = null;
     renderHomeView();
@@ -493,8 +509,10 @@ async function loadHomeView({ append = false } = {}) {
       shuffleSeed: appState.shuffleSeed
     });
 
+    if (isStale()) return;
     appState.lastSource = res.source || 'demo';
     appState.continuation = res.continuation || null;
+    appState.notice = res.notice || '';
     if (append) {
       const seen = new Set(appState.videos.map((v) => v.id));
       for (const v of res.videos || []) {
@@ -507,11 +525,19 @@ async function loadHomeView({ append = false } = {}) {
       appState.videos = res.videos || [];
     }
   } catch (err) {
-    appState.error = err instanceof Error ? err.message : 'Failed to load era feed.';
+    if (isStale()) return;
+    if (append) {
+      // Keep the videos already on screen when only the next page fails.
+      appState.notice = 'Could not load more videos right now.';
+    } else {
+      appState.error = err instanceof Error ? err.message : 'Failed to load era feed.';
+    }
   } finally {
-    appState.loading = false;
-    appState.loadingMore = false;
-    renderHomeView();
+    if (!isStale()) {
+      appState.loading = false;
+      appState.loadingMore = false;
+      renderHomeView();
+    }
   }
 }
 
@@ -571,6 +597,7 @@ function renderHomeView() {
         <span class="feed-subtitle">${appState.videos.length} shown &bull; source: ${escapeHtml(appState.lastSource)}</span>
       </div>
     </div>
+    ${renderFeedNotice()}
     ${contentHtml}
   `;
 
@@ -588,9 +615,14 @@ async function loadSearchView({ query, shorts, append = false }) {
     ? `${query} (${startYear}–${endYear}) — TubeCapsule`
     : `Search (${startYear}–${endYear}) — TubeCapsule`;
 
+  const request = {};
+  appState.feedRequest = request;
+  const isStale = () => appState.feedRequest !== request;
+
   if (!append) {
     appState.loading = true;
     appState.error = null;
+    appState.notice = '';
     appState.videos = [];
     appState.continuation = null;
     renderSearchView(query);
@@ -608,8 +640,10 @@ async function loadSearchView({ query, shorts, append = false }) {
       continuation: append ? appState.continuation || '' : ''
     });
 
+    if (isStale()) return;
     appState.lastSource = res.source || 'demo';
     appState.continuation = res.continuation || null;
+    appState.notice = res.notice || '';
     if (append) {
       const seen = new Set(appState.videos.map((v) => v.id));
       for (const v of res.videos || []) {
@@ -622,11 +656,19 @@ async function loadSearchView({ query, shorts, append = false }) {
       appState.videos = res.videos || [];
     }
   } catch (err) {
-    appState.error = err instanceof Error ? err.message : 'Search failed.';
+    if (isStale()) return;
+    if (append) {
+      // Keep the videos already on screen when only the next page fails.
+      appState.notice = 'Could not load more videos right now.';
+    } else {
+      appState.error = err instanceof Error ? err.message : 'Search failed.';
+    }
   } finally {
-    appState.loading = false;
-    appState.loadingMore = false;
-    renderSearchView(query);
+    if (!isStale()) {
+      appState.loading = false;
+      appState.loadingMore = false;
+      renderSearchView(query);
+    }
   }
 }
 
@@ -685,6 +727,7 @@ function renderSearchView(query) {
         <a class="icon-action-btn" href="${buildHomeHash()}">Clear Search</a>
       </div>
     </div>
+    ${renderFeedNotice()}
     ${contentHtml}
   `;
 
@@ -823,6 +866,8 @@ function renderRelatedSidebarHtml(relatedVideos, startYear, endYear) {
 
 async function loadWatchView(videoId, invalid = false) {
   destroyActivePlayer();
+  const route = appState.route;
+  const isStale = () => appState.route !== route;
   const { startYear, endYear } = appState.yearRange;
 
   if (invalid || !videoId) {
@@ -839,23 +884,32 @@ async function loadWatchView(videoId, invalid = false) {
   dom.root.innerHTML = `
     <div class="status-box">
       <h2>Loading time capsule video...</h2>
-      <p>Preparing custom retro player and ${startYear}&ndash;${endYear} related videos.</p>
+      <p>Preparing custom retro player.</p>
     </div>
   `;
 
   try {
-    const { video } = await fetchVideoById(videoId);
+    const knownVideo = [...appState.videos, ...appState.relatedVideos].find((v) => v.id === videoId);
+    const { video } = await fetchVideoById(videoId, knownVideo);
+    if (isStale()) return;
     appState.currentVideo = video;
     recordWatchHistory(video);
     syncLibraryCounts();
 
     document.title = `${video.title} — TubeCapsule`;
 
-    const related = await fetchRelatedVideos({ video, startYear, endYear, limit: 10 });
-    appState.relatedVideos = related;
+    // Mount the player first: related videos must never delay or block playback.
+    renderWatchPage(video);
 
-    renderWatchPage(video, related);
+    const related = await fetchRelatedVideos({ video, startYear, endYear, limit: 10 }).catch(() => []);
+    if (isStale()) return;
+    appState.relatedVideos = related;
+    const relatedMount = document.getElementById('related-mount');
+    if (relatedMount) {
+      relatedMount.innerHTML = renderRelatedSidebarHtml(related, startYear, endYear);
+    }
   } catch (err) {
+    if (isStale()) return;
     dom.root.innerHTML = `
       <div class="status-box">
         <h2>Failed to load video</h2>
@@ -866,7 +920,7 @@ async function loadWatchView(videoId, invalid = false) {
   }
 }
 
-function renderWatchPage(video, related) {
+function renderWatchPage(video) {
   const { startYear, endYear } = appState.yearRange;
   const favorited = isFavorite(video.id);
   const avatarLetter = (video.channelTitle || 'T').trim().charAt(0).toUpperCase();
@@ -929,7 +983,7 @@ function renderWatchPage(video, related) {
         <span>Up Next (Same Era)</span>
         <span class="sidebar-era-badge">${startYear}&ndash;${endYear}</span>
       </h2>
-      ${renderRelatedSidebarHtml(related, startYear, endYear)}
+      <div id="related-mount"><p class="feed-subtitle">Loading related videos...</p></div>
     </aside>
   `;
 
@@ -1115,6 +1169,7 @@ function bindFeedCommonEvents(onLoadMore, onRetry) {
 function handleRouteChange() {
   const route = parseRoute(window.location.hash, window.location.search);
   appState.route = route;
+  appState.feedRequest = null;
   syncNavActive(route.name);
   window.scrollTo(0, 0);
 

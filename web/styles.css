@@ -2694,3 +2694,224 @@ button {
   background: #ff0033;
   border-color: #ff0033;
 }
+
+/* ==========================================================================
+   Feed notice, touch playback and phone layout
+   ========================================================================== */
+.feed-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--banner-bg);
+  border: 1px solid var(--banner-border);
+  color: var(--banner-text);
+  font-size: 13px;
+}
+
+.feed-notice .icon-action-btn {
+  flex-shrink: 0;
+}
+
+.player-tap-hint {
+  display: none;
+  padding: 8px 10px;
+  background: #232323;
+  color: #f1f1f1;
+  font-size: 13px;
+  text-align: center;
+}
+
+.retro-player.awaiting-first-tap .player-tap-hint {
+  display: block;
+}
+
+/* The first tap has to reach YouTube's iframe or iOS will not start playback */
+.retro-player.awaiting-first-tap .player-clean-shield {
+  display: none;
+}
+
+.scrubber-wrap {
+  touch-action: none;
+}
+
+/* iOS ignores programmatic volume, and there are no keyboard shortcuts on touch */
+.retro-player.is-touch .volume-slider {
+  display: none;
+}
+
+.retro-player.is-touch .ctrl-btn,
+.retro-player.is-touch .speed-select {
+  min-width: 40px;
+  height: 40px;
+}
+
+.retro-player.is-touch .controls-row {
+  height: 42px;
+}
+
+.retro-player.is-touch .scrubber-wrap {
+  height: 28px;
+  margin-bottom: 0;
+}
+
+.retro-player.pseudo-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.retro-player.pseudo-fullscreen .player-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+html.player-pseudo-fullscreen,
+html.player-pseudo-fullscreen body {
+  overflow: hidden;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .card-fav-btn {
+    width: 40px;
+    height: 40px;
+    opacity: 1;
+  }
+
+  .shortcuts-hint,
+  .site-footer span + span {
+    display: none;
+  }
+
+  /* iOS zooms the page when focusing any field under 16px */
+  .search-input,
+  .topic-add-input,
+  .modal-input,
+  .skin-select,
+  .year-select,
+  .speed-select {
+    font-size: 16px !important;
+  }
+}
+
+/* The Guide sidebar is hidden at this width, so every era needs the topic bar */
+@media (max-width: 960px) {
+  html[data-era] .topic-bar {
+    display: flex;
+  }
+}
+
+@media (max-width: 980px) {
+  #ctrl-theater {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .masthead {
+    position: relative;
+  }
+
+  .masthead-inner,
+  .capsule-bar-inner {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .search-form {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .search-input,
+  .search-shorts-toggle,
+  .search-submit-btn {
+    height: 40px;
+  }
+
+  /* Single swipeable rows instead of tall wrapped stacks */
+  .masthead-actions,
+  .capsule-bar-inner,
+  .era-presets,
+  .topic-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .masthead-actions::-webkit-scrollbar,
+  .capsule-bar-inner::-webkit-scrollbar,
+  .era-presets::-webkit-scrollbar,
+  .topic-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .masthead-actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .masthead-actions > *,
+  .capsule-bar-inner > *,
+  .era-presets > *,
+  .topic-bar > * {
+    flex-shrink: 0;
+  }
+
+  .nav-link-btn,
+  .skin-select,
+  .masthead-actions .icon-action-btn,
+  .year-select,
+  .era-preset-btn,
+  .topic-chip,
+  .topic-add-btn,
+  .shuffle-btn,
+  .watch-action-btn {
+    height: 38px;
+    white-space: nowrap;
+  }
+
+  .era-label,
+  .capsule-bar .date-clause-pill,
+  .feed-header .date-clause-pill {
+    display: none;
+  }
+
+  .main-container {
+    padding: 10px;
+  }
+
+  .topic-bar {
+    padding: 8px;
+    margin-bottom: 12px;
+  }
+
+  .video-shelf {
+    padding: 10px;
+  }
+
+  .watch-layout {
+    gap: 10px;
+  }
+
+  /* Player runs edge to edge */
+  .watch-player-area {
+    margin: -10px -10px 0;
+  }
+
+  .watch-title {
+    font-size: 17px;
+  }
+}

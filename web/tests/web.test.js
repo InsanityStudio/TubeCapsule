@@ -19,7 +19,14 @@ import {
   buildWatchHash,
   parseRoute
 } from '../js/router.js';
-import { filterRelevantVideos, isRelevantFeedVideo } from '../js/api.js';
+import {
+  fetchHomepageFeed,
+  fetchRelatedVideos,
+  fetchVideoById,
+  filterRelevantVideos,
+  isRelevantFeedVideo,
+  searchVideos
+} from '../js/api.js';
 import { getDemoVideoById, searchDemoCatalog } from '../js/mock-data.js';
 import {
   UI_ERAS,
@@ -161,4 +168,46 @@ test('Feed relevance filter removes non-English/regional spam unless explicitly 
   // Explicit regional/non-Latin searches are never blocked
   assert.equal(isRelevantFeedVideo(sample[2], 'bollywood comedy'), true);
   assert.equal(isRelevantFeedVideo(sample[3], 'बॉलीवुड'), true);
+});
+
+test('Worker outages fall back to the built-in archive instead of an empty page', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
+  const requested = [];
+  globalThis.window = {
+    TUBECAPSULE_CONFIG: { WORKER_URL: 'https://worker.test', PAGE_SIZE: 4 },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  };
+  globalThis.fetch = async (url) => {
+    requested.push(String(url));
+    return new Response(JSON.stringify({ error: 'Upstream YouTube request failed.' }), { status: 502 });
+  };
+
+  try {
+    const range = { startYear: 2005, endYear: 2024 };
+    const first = await fetchHomepageFeed(range);
+    assert.equal(first.source, 'archive');
+    assert.ok(first.notice);
+    assert.equal(first.videos.length, 4);
+
+    // Archive page tokens must be served locally and never repeat the previous page.
+    const calls = requested.length;
+    const second = await fetchHomepageFeed({ ...range, continuation: first.continuation });
+    assert.equal(requested.length, calls);
+    const firstIds = new Set(first.videos.map((v) => v.id));
+    assert.ok(second.videos.length > 0 && second.videos.every((v) => !firstIds.has(v.id)));
+
+    // A failed live "next page" is reported, not silently replaced by archive videos.
+    await assert.rejects(fetchHomepageFeed({ ...range, continuation: 'live-token' }));
+    // Searches the archive cannot answer still surface the real error.
+    await assert.rejects(searchVideos({ ...range, query: 'zzzz-no-such-video' }));
+
+    const known = { id: 'abcdefghijk', title: 'Tapped card' };
+    assert.equal((await fetchVideoById('abcdefghijk', known)).video, known);
+    assert.ok((await fetchRelatedVideos({ video: known, ...range, limit: 3 })).length === 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });
