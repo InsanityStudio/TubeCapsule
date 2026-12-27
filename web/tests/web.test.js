@@ -211,3 +211,17 @@ test('Worker outages fall back to the built-in archive instead of an empty page'
     else globalThis.window = originalWindow;
   }
 });
+
+test("UI uses SVG icons, not symbols iOS renders as emoji", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { icon } = await import("../js/icons.js");
+  for (const file of ["index.html", "js/app.js", "js/player.js"]) {
+    const src = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /&#(?!39;)x?[0-9a-f]+;/i, file);
+    const names = [...src.matchAll(/data-icon="(\w+)"|icon\((?:[^()]*\? )?'(\w+)'(?: : '(\w+)')?\)/g)];
+    assert.ok(names.length > 0);
+    for (const m of names) {
+      for (const name of m.slice(1).filter(Boolean)) assert.doesNotMatch(icon(name), /undefined/, name);
+    }
+  }
+});

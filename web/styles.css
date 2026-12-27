@@ -1620,10 +1620,15 @@ button {
   border-radius: 2px;
 }
 
-.ctrl-btn-pill.active {
-  background: rgba(204, 24, 30, 0.25);
-  border-color: #cc181e;
-  color: #ffffff;
+/* Off state is dimmed so the toggle stays readable without an accent colour */
+.ctrl-btn-pill:not(.active):not(.ext-active):not(.ad-paused) {
+  opacity: 0.55;
+}
+
+.ctrl-btn.ctrl-btn-pill.active {
+  background: rgba(128, 128, 128, 0.28);
+  border-color: rgba(128, 128, 128, 0.45);
+  color: inherit;
 }
 
 .ctrl-btn-pill.ad-paused {
@@ -1632,10 +1637,10 @@ button {
   color: #ffe082;
 }
 
-.ctrl-btn-pill.ext-active {
-  background: rgba(28, 156, 74, 0.24);
-  border-color: #1c9c4a;
-  color: #a8f0c0;
+.ctrl-btn.ctrl-btn-pill.ext-active {
+  background: rgba(128, 128, 128, 0.28);
+  border-color: rgba(128, 128, 128, 0.45);
+  color: inherit;
 }
 
 /* Embed-Disabled / Error Fallback Overlay */
@@ -2914,4 +2919,22 @@ html.player-pseudo-fullscreen body {
   .watch-title {
     font-size: 17px;
   }
+}
+
+/* ---------- Inline SVG icons ---------- */
+.icon {
+  width: 1.2em;
+  height: 1.2em;
+  flex-shrink: 0;
+  vertical-align: -0.22em;
+}
+
+.ctrl-btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.card-fav-btn .icon {
+  width: 16px;
+  height: 16px;
 }

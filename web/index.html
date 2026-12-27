@@ -25,7 +25,7 @@
     <header class="masthead" role="banner">
       <div class="masthead-inner">
         <a id="brand-link" class="brand" href="#/" aria-label="TubeCapsule Home">
-          <span class="brand-badge" aria-hidden="true">&#9654;</span>
+          <span class="brand-badge" data-icon="play" aria-hidden="true"></span>
           <span class="brand-wordmark">
             <span class="brand-name"><span class="brand-part-a">Tube</span><span class="brand-part-b">Capsule</span></span>
             <span class="brand-tagline">Broadcast Yourself</span>
@@ -49,7 +49,7 @@
             aria-pressed="false"
             title="Filter to short videos under 4 minutes"
           >
-            <span>&#9889;</span>
+            <span data-icon="bolt" aria-hidden="true"></span>
             <span>&lt; 4 min</span>
           </button>
           <button id="search-submit-btn" class="search-submit-btn" type="submit" aria-label="Search">
@@ -86,7 +86,7 @@
             aria-pressed="false"
             title="Toggle Light / Dark mode for the selected YouTube UI era"
           >
-            <span id="theme-mode-icon" aria-hidden="true">&#9728;</span>
+            <span id="theme-mode-icon" data-icon="sun" aria-hidden="true"></span>
             <span id="theme-mode-label">Light</span>
           </button>
 
@@ -97,7 +97,7 @@
               type="button"
               title="Sign in with your YouTube Premium account for ad-free playback"
             >
-              <span id="yt-auth-dot" class="yt-auth-dot" aria-hidden="true">&#9679;</span>
+              <span id="yt-auth-dot" class="yt-auth-dot" data-icon="dot" aria-hidden="true"></span>
               <span id="yt-auth-label">Sign in to YouTube</span>
             </button>
             <button
@@ -112,7 +112,7 @@
           </div>
 
           <button id="open-settings-btn" class="icon-action-btn" type="button" title="Configure Cloudflare Worker URL">
-            <span id="worker-status-dot" aria-hidden="true">&#9679;</span>
+            <span id="worker-status-dot" data-icon="dot" aria-hidden="true"></span>
             <span id="worker-status-label">Demo Mode</span>
           </button>
         </nav>
@@ -135,7 +135,7 @@
           <div class="capsule-meta-right">
             <code id="date-clause-pill" class="date-clause-pill">after:2010-01-01 before:2014-12-31</code>
             <button id="shuffle-btn" class="shuffle-btn" type="button" title="Shuffle a fresh mix for this era">
-              <span aria-hidden="true">&#8635;</span>
+              <span data-icon="refresh" aria-hidden="true"></span>
               <span>Shuffle Era</span>
             </button>
           </div>
@@ -159,16 +159,16 @@
       <aside id="guide-sidebar" class="guide-sidebar" aria-label="YouTube Guide">
         <div class="guide-section">
           <a id="guide-home" class="guide-item" href="#/">
-            <span class="guide-icon" aria-hidden="true">&#8962;</span>
+            <span class="guide-icon" data-icon="home" aria-hidden="true"></span>
             <span>Home</span>
           </a>
           <a id="guide-favorites" class="guide-item" href="#/favorites">
-            <span class="guide-icon" aria-hidden="true">&#9733;</span>
+            <span class="guide-icon" data-icon="star" aria-hidden="true"></span>
             <span>Favorites</span>
             <span id="guide-fav-count" class="guide-count">0</span>
           </a>
           <a id="guide-history" class="guide-item" href="#/history">
-            <span class="guide-icon" aria-hidden="true">&#8634;</span>
+            <span class="guide-icon" data-icon="history" aria-hidden="true"></span>
             <span>History</span>
             <span id="guide-history-count" class="guide-count">0</span>
           </a>

@@ -6,6 +6,7 @@
  */
 
 import { formatDuration } from './date-utils.js';
+import { icon } from './icons.js';
 
 let ytApiPromise = null;
 
@@ -111,7 +112,7 @@ export function createRetroPlayer({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open on YouTube &#8599;
+            Open on YouTube ${icon('external')}
           </a>
         </div>
       </div>
@@ -139,9 +140,9 @@ export function createRetroPlayer({
 
         <div class="controls-row">
           <div class="controls-left">
-            <button type="button" class="ctrl-btn" id="ctrl-play" title="Play / Pause (Space or K)" aria-label="Play">&#9654;</button>
+            <button type="button" class="ctrl-btn" id="ctrl-play" title="Play / Pause (Space or K)" aria-label="Play">${icon('play')}</button>
             <div class="volume-group">
-              <button type="button" class="ctrl-btn" id="ctrl-mute" title="Mute / Unmute (M)" aria-label="Mute">&#128266;</button>
+              <button type="button" class="ctrl-btn" id="ctrl-mute" title="Mute / Unmute (M)" aria-label="Mute">${icon('volume')}</button>
               <input
                 type="range"
                 class="volume-slider"
@@ -175,8 +176,8 @@ export function createRetroPlayer({
               <option value="1.5">1.5x</option>
               <option value="2">2x</option>
             </select>
-            <button type="button" class="ctrl-btn" id="ctrl-theater" title="Theater mode (T)" aria-label="Toggle theater mode">&#9645;</button>
-            <button type="button" class="ctrl-btn" id="ctrl-fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen">&#x26F6;</button>
+            <button type="button" class="ctrl-btn" id="ctrl-theater" title="Theater mode (T)" aria-label="Toggle theater mode">${icon('theater')}</button>
+            <button type="button" class="ctrl-btn" id="ctrl-fullscreen" title="Fullscreen (F)" aria-label="Toggle fullscreen">${icon('fullscreen')}</button>
           </div>
         </div>
       </div>
@@ -307,20 +308,20 @@ export function createRetroPlayer({
   }
 
   function updatePlayIcons() {
-    playBtn.innerHTML = isPlaying ? '&#10074;&#10074;' : '&#9654;';
+    playBtn.innerHTML = icon(isPlaying ? 'pause' : 'play');
     playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     root.classList.toggle('is-playing', isPlaying);
   }
 
   function updateVolumeIcons(muted, vol) {
     if (muted || vol === 0) {
-      muteBtn.innerHTML = '&#128263;';
+      muteBtn.innerHTML = icon('volumeMuted');
       muteBtn.setAttribute('aria-label', 'Unmute');
     } else if (vol < 50) {
-      muteBtn.innerHTML = '&#128265;';
+      muteBtn.innerHTML = icon('volumeLow');
       muteBtn.setAttribute('aria-label', 'Mute');
     } else {
-      muteBtn.innerHTML = '&#128266;';
+      muteBtn.innerHTML = icon('volume');
       muteBtn.setAttribute('aria-label', 'Mute');
     }
   }

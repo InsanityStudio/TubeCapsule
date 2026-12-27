@@ -5,6 +5,7 @@
  * favorites & watch history, and Worker configuration modal.
  */
 
+import { icon, mountIcons } from './icons.js';
 import {
   checkWorkerHealth,
   fetchHomepageFeed,
@@ -172,7 +173,7 @@ function applySkin(skinId) {
       ? 'Switch this era UI to Light mode'
       : 'Switch this era UI to Dark mode';
     if (dom.themeModeIcon) {
-      dom.themeModeIcon.innerHTML = isDark ? '&#9790;' : '&#9728;';
+      dom.themeModeIcon.innerHTML = icon(isDark ? 'moon' : 'sun');
     }
     if (dom.themeModeLabel) {
       dom.themeModeLabel.textContent = isDark ? 'Dark' : 'Light';
@@ -240,7 +241,7 @@ function renderGuideTopics() {
           class="guide-item guide-topic-btn ${active ? 'active' : ''}"
           data-guide-topic="${escapeHtml(topic)}"
         >
-          <span class="guide-icon" aria-hidden="true">&#9656;</span>
+          <span class="guide-icon" aria-hidden="true">${icon('caret')}</span>
           <span>${escapeHtml(topic)}</span>
         </button>
       `;
@@ -382,7 +383,7 @@ function renderVideoCard(video, { showRemoveHistory = false, showRemoveFav = fal
         title="${favorited ? 'Remove from Favorites' : 'Save to Favorites'}"
         aria-label="${favorited ? 'Remove from Favorites' : 'Save to Favorites'}"
       >
-        ${favorited ? '&#9733;' : '&#9734;'}
+        ${icon(favorited ? 'star' : 'starOutline')}
       </button>
       <div class="card-body">
         <div class="card-avatar" aria-hidden="true">${channelInitial}</div>
@@ -952,12 +953,12 @@ function renderWatchPage(video) {
             id="watch-fav-btn"
             class="watch-action-btn ${favorited ? 'is-favorited' : ''}"
           >
-            <span>${favorited ? '&#9733;' : '&#9734;'}</span>
+            <span>${icon(favorited ? 'star' : 'starOutline')}</span>
             <span>${favorited ? 'Saved' : 'Favorite'}</span>
           </button>
           <button type="button" id="watch-share-btn" class="watch-action-btn">Share Link</button>
           <a class="watch-action-btn" href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">
-            Open on YouTube &#8599;
+            Open on YouTube ${icon('external')}
           </a>
         </div>
       </div>
@@ -1020,7 +1021,7 @@ function renderWatchPage(video) {
   favBtn?.addEventListener('click', () => {
     const res = toggleFavorite(video);
     favBtn.classList.toggle('is-favorited', res.favorited);
-    favBtn.innerHTML = `<span>${res.favorited ? '&#9733;' : '&#9734;'}</span><span>${res.favorited ? 'Saved' : 'Favorite'}</span>`;
+    favBtn.innerHTML = `<span>${icon(res.favorited ? 'star' : 'starOutline')}</span><span>${res.favorited ? 'Saved' : 'Favorite'}</span>`;
     syncLibraryCounts();
   });
 
@@ -1136,7 +1137,7 @@ function bindFeedCommonEvents(onLoadMore, onRetry) {
       if (!video) return;
       const res = toggleFavorite(video);
       btn.classList.toggle('is-favorited', res.favorited);
-      btn.innerHTML = res.favorited ? '&#9733;' : '&#9734;';
+      btn.innerHTML = icon(res.favorited ? 'star' : 'starOutline');
       syncLibraryCounts();
       if (appState.route.name === 'favorites') {
         renderFavoritesView();
@@ -1386,6 +1387,7 @@ function initMastheadObserver() {
 }
 
 function init() {
+  mountIcons();
   populateYearSelectors();
   applySkin(appState.skin);
   syncYearRangeUi();
