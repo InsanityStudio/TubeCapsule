@@ -73,6 +73,7 @@ export function createRetroPlayer({
   videoId,
   embeddable = true,
   fallbackDuration = 0,
+  onEmbedBlocked = () => {},
   onToggleTheater = () => {}
 }) {
   const youtubeWatchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
@@ -115,6 +116,12 @@ export function createRetroPlayer({
             Open on YouTube ${icon('external')}
           </a>
         </div>
+      </div>
+
+      <div class="blackout-ui">
+        <span class="blackout-status" id="blackout-status"></span>
+        <button type="button" class="blackout-btn" id="blackout-play" aria-label="Play">${icon('play')}</button>
+        <button type="button" class="blackout-btn" id="blackout-exit">Exit blackout</button>
       </div>
 
       <div class="player-tap-hint" role="status">Tap the video to start</div>
@@ -205,6 +212,9 @@ export function createRetroPlayer({
   const speedSelect = container.querySelector('#ctrl-speed');
   const theaterBtn = container.querySelector('#ctrl-theater');
   const fullscreenBtn = container.querySelector('#ctrl-fullscreen');
+  const blackoutStatus = container.querySelector('#blackout-status');
+  const blackoutPlayBtn = container.querySelector('#blackout-play');
+  const blackoutExitBtn = container.querySelector('#blackout-exit');
 
   let ytPlayer = null;
   let ready = false;
@@ -220,6 +230,10 @@ export function createRetroPlayer({
   let duration = Number(fallbackDuration) || 0;
   let currentTime = 0;
   let progressTimer = null;
+  let blackout = false;
+  let blackoutUiTimer = null;
+  let wakeLock = null;
+  let wakeLockPending = false;
 
   const desktopApi =
     typeof window !== 'undefined' &&
@@ -302,6 +316,7 @@ export function createRetroPlayer({
   }
 
   function showFallback(title, message) {
+    setBlackout(false);
     fallbackTitle.textContent = title;
     fallbackMsg.textContent = message;
     fallbackOverlay.hidden = false;
@@ -312,6 +327,9 @@ export function createRetroPlayer({
     playBtn.innerHTML = icon(isPlaying ? 'pause' : 'play');
     playBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     root.classList.toggle('is-playing', isPlaying);
+    blackoutPlayBtn.innerHTML = playBtn.innerHTML;
+    blackoutPlayBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+    syncWakeLock();
   }
 
   function updateVolumeIcons(muted, vol) {
@@ -503,7 +521,72 @@ export function createRetroPlayer({
     document.documentElement.classList.toggle('player-pseudo-fullscreen', enabled);
   }
 
+  // Keeps the screen on only while a video plays in blackout mode, so that once the
+  // sleep timer pauses it the phone can lock itself normally.
+  async function syncWakeLock() {
+    const wanted = () => blackout && isPlaying && !destroyed && document.visibilityState === 'visible';
+    if (!wanted()) {
+      const held = wakeLock;
+      wakeLock = null;
+      held?.release().catch(() => {});
+      return;
+    }
+    if (wakeLock || wakeLockPending || !navigator.wakeLock) return;
+    wakeLockPending = true;
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (wanted()) {
+        wakeLock = lock;
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null;
+        });
+      } else {
+        lock.release().catch(() => {});
+      }
+    } catch {
+      // Denied (for example in Low Power Mode): playback still works.
+    } finally {
+      wakeLockPending = false;
+    }
+  }
+
+  function showBlackoutUi(visible) {
+    window.clearTimeout(blackoutUiTimer);
+    root.classList.toggle('blackout-ui-visible', visible);
+    if (visible) blackoutUiTimer = window.setTimeout(() => showBlackoutUi(false), 5000);
+  }
+
+  function setBlackout(enabled) {
+    if (blackout === enabled) return;
+    blackout = enabled;
+    setPseudoFullscreen(false);
+    root.classList.toggle('blackout', enabled);
+    document.documentElement.classList.toggle('player-blackout', enabled);
+    document.querySelector('meta[name="theme-color"]')?.remove();
+    if (enabled) {
+      const themeColor = document.createElement('meta');
+      themeColor.name = 'theme-color';
+      themeColor.content = '#000000';
+      document.head.appendChild(themeColor);
+      root.requestFullscreen?.().catch(() => {});
+    } else if (document.fullscreenElement === root) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    showBlackoutUi(enabled);
+    syncWakeLock();
+  }
+
+  function onFullscreenChange() {
+    if (blackout && !document.fullscreenElement) setBlackout(false);
+  }
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('visibilitychange', syncWakeLock);
+
   function toggleFullscreen() {
+    if (blackout) {
+      setBlackout(false);
+      return;
+    }
     // iPhone Safari has no element fullscreen API, so fill the viewport with CSS instead.
     if (typeof root.requestFullscreen !== 'function') {
       setPseudoFullscreen(!root.classList.contains('pseudo-fullscreen'));
@@ -541,6 +624,22 @@ export function createRetroPlayer({
       // ignore
     }
   }
+
+  // In blackout mode a tap only reveals or hides the small menu, so a stray touch
+  // in the dark never pauses the video.
+  function onBlackoutTap(e) {
+    if (!blackout || e.target.closest('.blackout-ui')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'click') showBlackoutUi(!root.classList.contains('blackout-ui-visible'));
+  }
+  root.addEventListener('click', onBlackoutTap, true);
+  root.addEventListener('dblclick', onBlackoutTap, true);
+  blackoutPlayBtn.addEventListener('click', () => {
+    togglePlayPause();
+    showBlackoutUi(true);
+  });
+  blackoutExitBtn.addEventListener('click', () => setBlackout(false));
 
   // Event bindings
   playBtn.addEventListener('click', togglePlayPause);
@@ -646,6 +745,11 @@ export function createRetroPlayer({
     } else if (key === 'm' || key === 'M') {
       e.preventDefault();
       toggleMute();
+    } else if (key === 'b' || key === 'B') {
+      e.preventDefault();
+      setBlackout(!blackout);
+    } else if (key === 'Escape' && blackout) {
+      setBlackout(false);
     } else if (key === 'f' || key === 'F') {
       e.preventDefault();
       toggleFullscreen();
@@ -725,6 +829,7 @@ export function createRetroPlayer({
             const msg =
               EMBED_ERROR_MESSAGES[ev.data] ||
               `Playback error (code ${ev.data}). This video may restrict embedded playback.`;
+            if ([100, 101, 150].includes(ev.data)) onEmbedBlocked(videoId);
             showFallback('Cannot play video in embedded player', msg);
           }
         }
@@ -741,6 +846,10 @@ export function createRetroPlayer({
   return {
     seekTo,
     togglePlayPause,
+    enterBlackout: () => setBlackout(true),
+    setSleepStatus(text) {
+      blackoutStatus.textContent = text;
+    },
     pause() {
       if (fallbackMode && desktopApi) {
         if (isPlaying) togglePlayPause();
@@ -751,6 +860,10 @@ export function createRetroPlayer({
     destroy() {
       destroyed = true;
       setPseudoFullscreen(false);
+      setBlackout(false);
+      window.clearTimeout(blackoutUiTimer);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('visibilitychange', syncWakeLock);
       window.clearInterval(progressTimer);
       window.clearTimeout(clickTimeout);
       window.removeEventListener('keydown', onKeyDown);

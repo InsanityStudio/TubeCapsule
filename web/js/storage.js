@@ -64,7 +64,10 @@ const KEYS = {
   CUSTOM_TOPICS: 'tubecapsule.customTopics',
   FAVORITES: 'tubecapsule.favorites',
   HISTORY: 'tubecapsule.history',
-  WORKER_URL: 'tubecapsule.workerUrl'
+  WORKER_URL: 'tubecapsule.workerUrl',
+  SEARCH_CACHE: 'tubecapsule.searchCache',
+  SEEN: 'tubecapsule.seen',
+  BLOCKED: 'tubecapsule.embedBlocked'
 };
 
 const MAX_HISTORY_ITEMS = 100;
@@ -185,6 +188,7 @@ function sanitizeVideoSnapshot(video) {
     viewCount: Number(video.viewCount) || 0,
     description: video.description || '',
     topic: video.topic || '',
+    tags: Array.isArray(video.tags) ? video.tags.slice(0, 8) : [],
     embeddable: video.embeddable !== false
   };
 }
@@ -265,3 +269,73 @@ export function saveWorkerUrlOverride(url) {
   }
   return getEffectiveWorkerUrl();
 }
+
+/* ---------- Recommendation data (kept on this device only) ---------- */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHED_SEARCHES = 80;
+
+const searchCacheKey = ({ query, startYear, endYear, shorts }) =>
+  [String(query).toLowerCase(), startYear, endYear, shorts ? 1 : 0].join('|');
+
+/** Past eras barely change, so their searches stay valid for a week; the current year for a day. */
+function isFreshSearch(entry, now) {
+  const ttl = entry.endYear >= new Date(now).getFullYear() ? DAY_MS : 7 * DAY_MS;
+  return now - entry.savedAt < ttl;
+}
+
+export function loadSearchCache(now = Date.now()) {
+  const saved = readJson(KEYS.SEARCH_CACHE, {});
+  const entries = saved && typeof saved === 'object' ? Object.entries(saved) : [];
+  const fresh = new Map(entries.filter(([, e]) => Array.isArray(e?.videos) && isFreshSearch(e, now)));
+  return {
+    get: (search) => fresh.get(searchCacheKey(search)) || null,
+    /** Every cached video for an era, for "Up Next" suggestions that cost no search. */
+    pool: ({ startYear, endYear }) =>
+      [...fresh.values()]
+        .filter((e) => e.startYear === startYear && e.endYear === endYear)
+        .flatMap((e) => e.videos)
+  };
+}
+
+export function saveSearchResult(search, result, now = Date.now()) {
+  const saved = readJson(KEYS.SEARCH_CACHE, {});
+  const entries = Object.entries(saved && typeof saved === 'object' ? saved : {}).filter(
+    ([, e]) => Array.isArray(e?.videos) && isFreshSearch(e, now)
+  );
+  const next = new Map(entries.sort((a, b) => a[1].savedAt - b[1].savedAt).slice(1 - MAX_CACHED_SEARCHES));
+  next.set(searchCacheKey(search), {
+    savedAt: now,
+    startYear: search.startYear,
+    endYear: search.endYear,
+    source: result.source,
+    videos: result.videos.map((v) => {
+      const snapshot = sanitizeVideoSnapshot(v);
+      return {
+        ...snapshot,
+        publishedTimeText: v.publishedTimeText || '',
+        description: snapshot.description.slice(0, 160)
+      };
+    })
+  });
+  writeJson(KEYS.SEARCH_CACHE, Object.fromEntries(next));
+}
+
+function loadIdSet(key) {
+  const saved = readJson(key, []);
+  return new Set(Array.isArray(saved) ? saved : []);
+}
+
+function addIds(key, ids, max) {
+  const next = loadIdSet(key);
+  for (const id of ids) {
+    next.delete(id);
+    next.add(id);
+  }
+  writeJson(key, [...next].slice(-max));
+}
+
+export const loadSeenIds = () => loadIdSet(KEYS.SEEN);
+export const recordSeenIds = (ids) => addIds(KEYS.SEEN, ids, 300);
+export const loadBlockedIds = () => loadIdSet(KEYS.BLOCKED);
+export const recordBlockedId = (id) => addIds(KEYS.BLOCKED, [id], 300);

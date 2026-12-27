@@ -255,3 +255,57 @@ test('Sleep timer expires once, survives late ticks, and can be replaced or canc
   timer.tick();
   assert.equal(expired, 1);
 });
+
+test('Home feed mixes topics, limits repeats, and avoids watched or blocked videos', async () => {
+  const { buildProfile, pickFeedQueries, rankFeed, topicSeeds } = await import('../js/recommend.js');
+  const era = { startYear: 2005, endYear: 2009 };
+
+  const queries = pickFeedQueries({ topic: 'All', ...era });
+  assert.equal(new Set(queries).size, 4);
+  const topics = ['Gaming', 'Music', 'Comedy', 'Tech', 'Trailers', 'Documentaries'];
+  const topicOf = (q) => topics.find((t) => topicSeeds(t, 2005, 2009).includes(q));
+  assert.equal(new Set(queries.map(topicOf)).size, 4, 'one search per topic');
+
+  // Once enough searches are cached, a page spends at most two new searches.
+  const cached = new Set(topics.flatMap((t) => topicSeeds(t, 2005, 2009).slice(0, 3)));
+  const next = pickFeedQueries({ topic: 'All', ...era, isCached: (q) => cached.has(q) });
+  assert.equal(next.length, 4);
+  assert.ok(next.filter((q) => !cached.has(q)).length <= 2);
+
+  // Paging never repeats a search and eventually ends.
+  const used = [];
+  for (let page = 0; page < 50; page += 1) {
+    const picks = pickFeedQueries({ topic: 'Tech', ...era, used, slots: 3 });
+    if (!picks.length) break;
+    picks.forEach((q) => assert.ok(!used.includes(q)));
+    used.push(...picks);
+  }
+  assert.equal(used.length, topicSeeds('Tech', 2005, 2009).length);
+
+  const make = (prefix, n, channel) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, title: `${prefix} ${i}`, channelTitle: channel || `${prefix}${i}`, viewCount: 1e6 }));
+  const lists = [make('spam', 25, 'One Channel'), make('a', 25), make('b', 25), make('c', 25)];
+  const feed = rankFeed(lists, {
+    profile: buildProfile([], [{ id: 'a0', title: 'a', channelTitle: 'x' }]),
+    blocked: new Set(['b0']),
+    limit: 20
+  });
+  assert.ok(feed.length >= 18);
+  assert.ok(feed.filter((v) => v.channelTitle === 'One Channel').length <= 3);
+  assert.ok(!feed.some((v) => v.id === 'a0' || v.id === 'b0'));
+});
+
+test('Up Next prefers genuinely similar videos over shared filler words', async () => {
+  const { buildProfile, rankRelated, relatedQuery } = await import('../js/recommend.js');
+  const video = { id: 'v', title: 'Portal 2 - Official Trailer', channelTitle: 'Valve', tags: ['portal', 'glados'] };
+  assert.equal(relatedQuery(video), 'portal Valve');
+  const ranked = rankRelated(video, {
+    pool: [
+      { id: 'x', title: 'Cooking pasta - Official Video', channelTitle: 'Chef', viewCount: 9e9 },
+      { id: 'y', title: 'Portal glados song', channelTitle: 'Fan', viewCount: 1000 },
+      { id: 'v', title: 'Portal 2', channelTitle: 'Valve' }
+    ],
+    profile: buildProfile()
+  });
+  assert.deepEqual(ranked.map((v) => v.id), ['y']);
+});

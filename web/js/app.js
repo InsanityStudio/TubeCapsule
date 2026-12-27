@@ -50,6 +50,7 @@ import {
   loadSkin,
   loadYearRange,
   parseSkinId,
+  recordBlockedId,
   recordWatchHistory,
   removeCustomTopic,
   removeFromHistory,
@@ -64,7 +65,6 @@ const appState = {
   skin: loadSkin(),
   activeTopic: 'All',
   shortsOnly: false,
-  shuffleSeed: Math.floor(Math.random() * 1000),
   addingTopic: false,
   demoBannerDismissed: false,
   theaterMode: false,
@@ -88,7 +88,10 @@ const appState = {
 
 const sleepTimer = createSleepTimer({
   onChange: syncSleepUi,
-  onExpire: () => appState.activePlayer?.pause()
+  onExpire: () => {
+    appState.activePlayer?.pause();
+    appState.activePlayer?.setSleepStatus('Paused by sleep timer');
+  }
 });
 
 // DOM references
@@ -512,8 +515,7 @@ async function loadHomeView({ append = false } = {}) {
       endYear,
       shorts: appState.shortsOnly,
       continuation: append ? appState.continuation || '' : '',
-      shuffle: true,
-      shuffleSeed: appState.shuffleSeed
+      shuffle: true
     });
 
     if (isStale()) return;
@@ -928,6 +930,9 @@ async function loadWatchView(videoId, invalid = false) {
 }
 
 function syncSleepUi() {
+  appState.activePlayer?.setSleepStatus(
+    sleepTimer.minutes > 0 ? `Sleep ${formatDuration(sleepTimer.remainingSeconds())}` : 'No sleep timer set'
+  );
   const control = document.getElementById('sleep-control');
   if (!control) return;
   const active = sleepTimer.minutes > 0;
@@ -987,6 +992,9 @@ function renderWatchPage(video) {
             <span>${favorited ? 'Saved' : 'Favorite'}</span>
           </button>
           ${renderSleepControl()}
+          <button type="button" id="watch-blackout-btn" class="watch-action-btn" title="Black out the page while you listen (B)">
+            Blackout
+          </button>
           <button type="button" id="watch-share-btn" class="watch-action-btn">Share Link</button>
           <a class="watch-action-btn" href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">
             Open on YouTube ${icon('external')}
@@ -1003,7 +1011,7 @@ function renderWatchPage(video) {
           Show more
         </button>
         <div class="shortcuts-hint">
-          Shortcuts: <strong>Space/K</strong> Play &bull; <strong>J/L</strong> &plusmn;10s &bull; <strong>&larr;/&rarr;</strong> &plusmn;5s &bull; <strong>M</strong> Mute &bull; <strong>C</strong> Clean View &bull; <strong>T</strong> Theater &bull; <strong>F</strong> Fullscreen &bull; <strong>0&ndash;9</strong> Seek
+          Shortcuts: <strong>Space/K</strong> Play &bull; <strong>J/L</strong> &plusmn;10s &bull; <strong>&larr;/&rarr;</strong> &plusmn;5s &bull; <strong>M</strong> Mute &bull; <strong>C</strong> Clean View &bull; <strong>B</strong> Blackout &bull; <strong>T</strong> Theater &bull; <strong>F</strong> Fullscreen &bull; <strong>0&ndash;9</strong> Seek
         </div>
       </div>
     </section>
@@ -1037,6 +1045,7 @@ function renderWatchPage(video) {
     videoId: video.id,
     embeddable: video.embeddable !== false,
     fallbackDuration: video.durationSeconds || 0,
+    onEmbedBlocked: recordBlockedId,
     onToggleTheater: () => {
       appState.theaterMode = !appState.theaterMode;
       const layout = document.getElementById('watch-layout');
@@ -1060,6 +1069,10 @@ function renderWatchPage(video) {
     sleepTimer.set(Number(e.target.value));
   });
   syncSleepUi();
+
+  document.getElementById('watch-blackout-btn')?.addEventListener('click', () => {
+    appState.activePlayer?.enterBlackout();
+  });
 
   // Share button
   const shareBtn = document.getElementById('watch-share-btn');
@@ -1115,7 +1128,6 @@ function bindTopicBarEvents() {
       const selected = chip.getAttribute('data-topic');
       if (selected && selected !== appState.activeTopic) {
         appState.activeTopic = selected;
-        appState.shuffleSeed += 1;
         loadHomeView({ append: false });
       }
     });
@@ -1324,7 +1336,6 @@ function bindGlobalEvents() {
 
   // Shuffle Era button
   dom.shuffleBtn.addEventListener('click', () => {
-    appState.shuffleSeed += 1;
     if (appState.route.name !== 'home') {
       navigateTo(buildHomeHash());
     } else {
@@ -1389,7 +1400,6 @@ function bindGlobalEvents() {
     const selected = btn.getAttribute('data-guide-topic');
     if (!selected) return;
     appState.activeTopic = selected;
-    appState.shuffleSeed += 1;
     if (appState.route.name !== 'home') {
       navigateTo(buildHomeHash());
     } else {

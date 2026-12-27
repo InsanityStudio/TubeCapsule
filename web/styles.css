@@ -2963,3 +2963,95 @@ html.player-pseudo-fullscreen body {
 .sleep-control.is-active .sleep-label {
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Blackout mode: black page, small dimmed video, menu on tap ---------- */
+.blackout-ui {
+  display: none;
+}
+
+.retro-player.blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  background: #000000;
+  align-items: center;
+  justify-content: center;
+}
+
+/* YouTube requires its player to stay on screen and at least 200px tall while playing */
+.retro-player.blackout .player-stage {
+  flex: 0 0 auto;
+  width: min(356px, 100vw);
+  height: 200px;
+  max-height: none;
+  aspect-ratio: auto;
+  margin: 0;
+}
+
+.retro-player.blackout.is-playing .player-stage {
+  opacity: 0.25;
+}
+
+/* Nothing is playing, so the screen can be completely black */
+.retro-player.blackout:not(.is-playing):not(.awaiting-first-tap) .player-stage {
+  visibility: hidden;
+}
+
+.retro-player.blackout .retro-controls {
+  display: none;
+}
+
+.retro-player.blackout .player-tap-hint {
+  background: #000000;
+  color: #777777;
+}
+
+.retro-player.blackout .blackout-ui {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #8a8a8a;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.retro-player.blackout.blackout-ui-visible .blackout-ui {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.retro-player.blackout:not(.blackout-ui-visible) {
+  cursor: none;
+}
+
+.blackout-btn {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #333333;
+  border-radius: 6px;
+  background: #111111;
+  color: #a0a0a0;
+  font-size: 14px;
+}
+
+html.player-blackout,
+html.player-blackout body {
+  overflow: hidden;
+  background: #000000;
+}

@@ -5,73 +5,20 @@
  */
 
 import { buildDateBounds, stripDateFilters } from './date-utils.js';
-import { getDemoVideoById, searchDemoCatalog, shuffleArray } from './mock-data.js';
-import { getAppConfig, getEffectiveWorkerUrl, loadFavorites, loadHistory } from './storage.js';
+import { getDemoVideoById, searchDemoCatalog } from './mock-data.js';
+import { buildProfile, pickFeedQueries, rankFeed, rankRelated, relatedQuery, similarity, topicSeeds } from './recommend.js';
+import {
+  getAppConfig,
+  getEffectiveWorkerUrl,
+  loadBlockedIds,
+  loadFavorites,
+  loadHistory,
+  loadSearchCache,
+  loadSeenIds,
+  recordSeenIds,
+  saveSearchResult
+} from './storage.js';
 
-const TOPIC_QUERY_SEEDS = {
-  All: [
-    'pc gaming gameplay review',
-    'retro video game walkthrough',
-    'indie rock live performance',
-    'stand up comedy special',
-    'computer hardware review',
-    'science history documentary',
-    'movie trailer hd',
-    'classic youtube viral funny',
-    'speedrun commentary',
-    'electronic music mix',
-    'tech keynote unboxing',
-    'animation short film'
-  ],
-  Gaming: [
-    'gameplay commentary',
-    'video game walkthrough',
-    'game review ign',
-    'lets play episode',
-    'speedrun commentary',
-    'pc gaming montage'
-  ],
-  Music: [
-    'rock music video',
-    'live concert performance',
-    'acoustic studio session',
-    'electronic music album',
-    'hip hop classic track',
-    'indie band live'
-  ],
-  Comedy: [
-    'comedy sketch show',
-    'stand up comedy special',
-    'funny parody video',
-    'improv comedy skit',
-    'late night comedy monologue'
-  ],
-  Tech: [
-    'tech product review',
-    'pc hardware build',
-    'programming tutorial',
-    'smartphone unboxing review',
-    'retro computer tech'
-  ],
-  Trailers: [
-    'hollywood movie trailer',
-    'video game official trailer',
-    'sci fi teaser trailer',
-    'animated film trailer',
-    'e3 game trailer'
-  ],
-  Documentaries: [
-    'science documentary full',
-    'history documentary full',
-    'space astronomy documentary',
-    'nature wildlife documentary',
-    'technology documentary'
-  ]
-};
-
-// Non-Latin scripts (Devanagari/Hindi, Bengali, Punjabi, Gujarati, Tamil, Telugu,
-// Kannada, Malayalam, Arabic, Cyrillic, Thai, CJK, Hangul) filtered out unless
-// the user explicitly searches in a non-Latin script.
 const NON_LATIN_SCRIPT_RE =
   /[\u0400-\u04FF\u0600-\u06FF\u0900-\u0D7F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
 
@@ -132,26 +79,6 @@ const IRRELEVANT_REGIONAL_RE = new RegExp(
   'i'
 );
 
-const STOP_WORDS = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'from',
-  'this',
-  'that',
-  'official',
-  'video',
-  'youtube',
-  'archive',
-  'part',
-  'full',
-  'live',
-  'watch',
-  'episode',
-  'music'
-]);
-
 /**
  * Checks whether a video is relevant to an English-language feed.
  * If the user explicitly searches with non-Latin characters or a regional term,
@@ -179,47 +106,10 @@ export function filterRelevantVideos(videos, userQuery = '') {
   return videos.filter((v) => isRelevantFeedVideo(v, userQuery));
 }
 
-function extractSeedFromPersonalLibrary(favorites, history, shuffleSeed) {
-  const pool = [...(Array.isArray(favorites) ? favorites : []), ...(Array.isArray(history) ? history : [])]
-    .filter((v) => v && v.title && !String(v.title).startsWith('YouTube Video ('))
-    .filter((v) => isRelevantFeedVideo(v));
-
-  if (!pool.length) return '';
-
-  const picked = pool[Math.abs(shuffleSeed) % pool.length];
-  const words = stripDateFilters(picked.title)
-    .replace(/[^\w\s-]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !STOP_WORDS.has(w.toLowerCase()))
-    .slice(0, 3);
-
-  return words.join(' ');
-}
-
-function pickTopicQuery(topic, shuffleSeed = 0) {
-  const key = Object.keys(TOPIC_QUERY_SEEDS).find(
-    (k) => k.toLowerCase() === String(topic || '').toLowerCase()
-  );
-
-  // On the "All" homepage feed, personalize half the shuffles using keywords from
-  // the user's own Favorites & Watch History so the feed adapts to their taste.
-  if (key === 'All' && Math.abs(shuffleSeed) % 2 === 1) {
-    const personalSeed = extractSeedFromPersonalLibrary(loadFavorites(), loadHistory(), shuffleSeed);
-    if (personalSeed) {
-      return personalSeed;
-    }
-  }
-
-  if (!key) {
-    return String(topic || 'classic').trim();
-  }
-  const seeds = TOPIC_QUERY_SEEDS[key];
-  const idx = Math.abs(shuffleSeed) % seeds.length;
-  return seeds[idx];
-}
-
 const REQUEST_TIMEOUT_MS = 10000;
 const ARCHIVE_TOKEN_PREFIX = 'archive:';
+const MIX_TOKEN_PREFIX = 'mix:';
+const FULL_PAGE = 25; // the Worker's maximum; a search costs the same quota at any size
 const ARCHIVE_NOTICE =
   "Live YouTube search isn't responding right now, so these videos come from the built-in archive.";
 
@@ -291,8 +181,7 @@ export async function fetchHomepageFeed({
   endYear,
   shorts = false,
   continuation = '',
-  shuffle = true,
-  shuffleSeed = 0
+  shuffle = true
 }) {
   const cfg = getAppConfig();
   const workerUrl = getEffectiveWorkerUrl();
@@ -322,18 +211,54 @@ export async function fetchHomepageFeed({
     return searchArchive(archiveOptions, continuation);
   }
 
-  const query = pickTopicQuery(topic, shuffleSeed);
-  let data;
+  const era = { startYear: bounds.startYear, endYear: bounds.endYear };
+  const favorites = loadFavorites();
+  const history = loadHistory();
+  const cache = loadSearchCache();
+  const isMix = topic === 'All' || topicSeeds(topic, era.startYear, era.endYear).length > 0;
+
+  let lists;
+  let source;
+  let nextToken;
   try {
-    data = await fetchWorkerSearch({
-      workerUrl,
-      query,
-      startYear: bounds.startYear,
-      endYear: bounds.endYear,
-      shorts,
-      continuation,
-      maxResults: Math.max(cfg.PAGE_SIZE || 12, 20)
-    });
+    if (isMix && (!continuation || continuation.startsWith(MIX_TOKEN_PREFIX))) {
+      const used = continuation ? JSON.parse(continuation.slice(MIX_TOKEN_PREFIX.length)) : [];
+      const pickOptions = {
+        topic,
+        ...era,
+        isCached: (query) => Boolean(cache.get({ query, ...era, shorts })),
+        library: [...favorites, ...history].filter((v) => isRelevantFeedVideo(v)),
+        slots: topic === 'All' ? 6 : 4
+      };
+      const queries = pickFeedQueries({ ...pickOptions, used });
+      const settled = await Promise.allSettled(
+        queries.map((query) => cachedSearch({ workerUrl, query, ...era, shorts }, cache))
+      );
+      const loaded = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+      if (!loaded.length) {
+        throw settled[0]?.reason || new Error('No more videos for this era.');
+      }
+      lists = loaded.map((r) => r.videos);
+      // Blend in the hand-picked classics for this era; they cost no search quota.
+      lists.push(searchDemoCatalog({ ...archiveOptions, limit: 100 }).videos);
+      source = loaded[0].source;
+      const nextUsed = [...used, ...queries];
+      const hasMore = pickFeedQueries({ ...pickOptions, library: [], used: nextUsed }).length > 0;
+      nextToken = hasMore ? `${MIX_TOKEN_PREFIX}${JSON.stringify(nextUsed)}` : null;
+    } else {
+      // Custom topics are a single search, paged by YouTube itself.
+      const data = await fetchWorkerSearch({
+        workerUrl,
+        query: topic,
+        ...era,
+        shorts,
+        continuation,
+        maxResults: FULL_PAGE
+      });
+      lists = [data.videos || []];
+      source = data.source;
+      nextToken = data.continuation || null;
+    }
   } catch (err) {
     if (continuation) throw err;
     const archive = searchArchive(archiveOptions);
@@ -341,15 +266,28 @@ export async function fetchHomepageFeed({
     return archive;
   }
 
-  if (Array.isArray(data.videos)) {
-    const filtered = filterRelevantVideos(data.videos, topic === 'All' ? '' : topic);
-    data.videos = filtered.length > 0 ? filtered : data.videos;
-  }
+  const videos = rankFeed(
+    lists.map((list) => filterRelevantVideos(list, isMix ? '' : topic)),
+    {
+      profile: buildProfile(favorites, history),
+      seen: loadSeenIds(),
+      blocked: loadBlockedIds(),
+      limit: isMix ? Math.max(cfg.PAGE_SIZE, 20) : FULL_PAGE,
+      ...(isMix ? { perChannel: 2, perWord: topic === 'All' ? 3 : 6 } : { perChannel: 5 })
+    }
+  );
+  recordSeenIds(videos.map((v) => v.id));
+  return { source, videos, continuation: nextToken };
+}
 
-  if (shuffle && !continuation && Array.isArray(data.videos)) {
-    data.videos = shuffleArray(data.videos);
-  }
-  return data;
+/** Runs a first-page search, reusing a recent identical one from this device when possible. */
+async function cachedSearch(search, cache = loadSearchCache()) {
+  const hit = cache.get(search);
+  if (hit) return hit;
+  const data = await fetchWorkerSearch({ ...search, continuation: '', maxResults: FULL_PAGE });
+  const result = { source: data.source, videos: data.videos || [] };
+  if (result.videos.length) saveSearchResult(search, result);
+  return result;
 }
 
 /**
@@ -540,30 +478,29 @@ export async function fetchRelatedVideos({ video, startYear, endYear, limit = 10
 
   if (!workerUrl) return relatedFromArchive();
 
-  // Extract concise keywords from the video title for related search in the same era
-  const titleKeywords = stripDateFilters(video?.title || '')
-    .replace(/[^\w\s-]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2)
-    .slice(0, 4)
-    .join(' ');
+  const era = { startYear: bounds.startYear, endYear: bounds.endYear };
+  const cache = loadSearchCache();
+  const pool = filterRelevantVideos(cache.pool(era), video?.title);
+  const options = {
+    pool,
+    profile: buildProfile(loadFavorites(), loadHistory()),
+    blocked: loadBlockedIds(),
+    limit
+  };
 
-  let data;
-  try {
-    data = await fetchWorkerSearch({
-      workerUrl,
-      query: titleKeywords || 'retro gaming',
-      startYear: bounds.startYear,
-      endYear: bounds.endYear,
-      shorts: false,
-      continuation: '',
-      maxResults: Math.max(limit + 6, 16)
-    });
-  } catch {
-    return relatedFromArchive();
+  // Skip the search when this device already holds plenty of close matches.
+  const closeMatches = new Set(pool.filter((v) => v.id !== video?.id && similarity(video, v) >= 3).map((v) => v.id));
+  let searchResults = [];
+  if (closeMatches.size < limit) {
+    try {
+      const query = relatedQuery(video) || 'classic youtube';
+      const result = await cachedSearch({ workerUrl, query, ...era, shorts: false }, cache);
+      searchResults = filterRelevantVideos(result.videos, video?.title);
+    } catch {
+      // Fall through to whatever is cached, then to the built-in archive.
+    }
   }
 
-  const relevant = filterRelevantVideos(data.videos || [], titleKeywords);
-  const pool = relevant.length > 0 ? relevant : data.videos || [];
-  return pool.filter((v) => v.id !== video?.id).slice(0, limit);
+  const related = rankRelated(video, { ...options, searchResults });
+  return related.length ? related : relatedFromArchive();
 }
