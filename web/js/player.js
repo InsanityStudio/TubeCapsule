@@ -232,6 +232,8 @@ export function createRetroPlayer({
   let progressTimer = null;
   let blackout = false;
   let blackoutUiTimer = null;
+  let touchFullscreen = false;
+  let controlsTimer = null;
   let wakeLock = null;
   let wakeLockPending = false;
 
@@ -330,6 +332,7 @@ export function createRetroPlayer({
     blackoutPlayBtn.innerHTML = playBtn.innerHTML;
     blackoutPlayBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
     syncWakeLock();
+    showTouchControls(true);
   }
 
   function updateVolumeIcons(muted, vol) {
@@ -516,9 +519,44 @@ export function createRetroPlayer({
     speedSelect.value = String(numeric);
   }
 
-  function setPseudoFullscreen(enabled) {
-    root.classList.toggle('pseudo-fullscreen', enabled);
-    document.documentElement.classList.toggle('player-pseudo-fullscreen', enabled);
+  // Matches the black page behind the player to the browser's own bars.
+  function setThemeBlack(enabled) {
+    document.querySelector('meta[name="theme-color"]')?.remove();
+    if (!enabled) return;
+    const themeColor = document.createElement('meta');
+    themeColor.name = 'theme-color';
+    themeColor.content = '#000000';
+    document.head.appendChild(themeColor);
+  }
+
+  // In touch fullscreen the controls step aside while playing so the video gets the whole
+  // screen. They sit beside the video rather than over it, as YouTube requires.
+  function showTouchControls(visible) {
+    window.clearTimeout(controlsTimer);
+    const hide = touchFullscreen && isPlaying && !visible;
+    root.classList.toggle('controls-hidden', hide);
+    if (touchFullscreen && isPlaying && visible) {
+      controlsTimer = window.setTimeout(() => showTouchControls(isDraggingScrubber), 3500);
+    }
+  }
+
+  // Phones and tablets: fill the viewport with CSS, which turns the player sideways while the
+  // device is upright (see styles.css). iPhone Safari has no fullscreen API for page elements;
+  // where one exists it goes on the whole page, because browsers forbid rotating the
+  // fullscreen element itself.
+  function setTouchFullscreen(enabled) {
+    if (touchFullscreen === enabled) return;
+    touchFullscreen = enabled;
+    const page = document.documentElement;
+    root.classList.toggle('touch-fullscreen', enabled);
+    page.classList.toggle('player-touch-fullscreen', enabled);
+    setThemeBlack(enabled);
+    if (enabled) {
+      page.requestFullscreen?.()?.catch(() => {});
+    } else if (document.fullscreenElement === page) {
+      document.exitFullscreen?.()?.catch(() => {});
+    }
+    showTouchControls(true);
   }
 
   // Keeps the screen on only while a video plays in blackout mode, so that once the
@@ -559,15 +597,11 @@ export function createRetroPlayer({
   function setBlackout(enabled) {
     if (blackout === enabled) return;
     blackout = enabled;
-    setPseudoFullscreen(false);
+    setTouchFullscreen(false);
     root.classList.toggle('blackout', enabled);
     document.documentElement.classList.toggle('player-blackout', enabled);
-    document.querySelector('meta[name="theme-color"]')?.remove();
+    setThemeBlack(enabled);
     if (enabled) {
-      const themeColor = document.createElement('meta');
-      themeColor.name = 'theme-color';
-      themeColor.content = '#000000';
-      document.head.appendChild(themeColor);
       root.requestFullscreen?.().catch(() => {});
     } else if (document.fullscreenElement === root) {
       document.exitFullscreen?.().catch(() => {});
@@ -577,7 +611,9 @@ export function createRetroPlayer({
   }
 
   function onFullscreenChange() {
-    if (blackout && !document.fullscreenElement) setBlackout(false);
+    if (document.fullscreenElement) return;
+    setBlackout(false);
+    setTouchFullscreen(false);
   }
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('visibilitychange', syncWakeLock);
@@ -587,9 +623,8 @@ export function createRetroPlayer({
       setBlackout(false);
       return;
     }
-    // iPhone Safari has no element fullscreen API, so fill the viewport with CSS instead.
-    if (typeof root.requestFullscreen !== 'function') {
-      setPseudoFullscreen(!root.classList.contains('pseudo-fullscreen'));
+    if (isTouch) {
+      setTouchFullscreen(!touchFullscreen);
       return;
     }
     if (document.fullscreenElement === root) {
@@ -606,10 +641,13 @@ export function createRetroPlayer({
     setPlaybackRate(options[nextIdx]);
   }
 
-  function calcScrubberFraction(clientX) {
+  function calcScrubberFraction({ clientX, clientY }) {
     const rect = scrubberWrap.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    // Turned sideways, the bar runs down the screen instead of across it.
+    const sideways = touchFullscreen && window.matchMedia('(orientation: portrait)').matches;
+    const length = sideways ? rect.height : rect.width;
+    const offset = sideways ? clientY - rect.top : clientX - rect.left;
+    return length > 0 ? Math.min(1, Math.max(0, offset / length)) : 0;
   }
 
   let clickTimeout = null;
@@ -642,6 +680,11 @@ export function createRetroPlayer({
   blackoutExitBtn.addEventListener('click', () => setBlackout(false));
 
   // Event bindings
+  // Using any control restarts the countdown that hides them in touch fullscreen.
+  for (const type of ['pointerdown', 'pointerup', 'change']) {
+    container.querySelector('#retro-controls').addEventListener(type, () => showTouchControls(true));
+  }
+
   playBtn.addEventListener('click', togglePlayPause);
 
   cleanBtn.addEventListener('click', () => {
@@ -651,6 +694,10 @@ export function createRetroPlayer({
   cleanShield.addEventListener('click', () => {
     window.clearTimeout(clickTimeout);
     clickTimeout = window.setTimeout(() => {
+      if (touchFullscreen && isPlaying) {
+        showTouchControls(root.classList.contains('controls-hidden'));
+        return;
+      }
       togglePlayPause();
     }, 180);
   });
@@ -679,7 +726,7 @@ export function createRetroPlayer({
   fullscreenBtn.addEventListener('click', toggleFullscreen);
 
   scrubberWrap.addEventListener('pointermove', (e) => {
-    const frac = calcScrubberFraction(e.clientX);
+    const frac = calcScrubberFraction(e);
     scrubberTooltip.style.left = `${frac * 100}%`;
     scrubberTooltip.textContent = formatDuration(frac * duration);
     if (isDraggingScrubber) {
@@ -691,7 +738,7 @@ export function createRetroPlayer({
   scrubberWrap.addEventListener('pointerdown', (e) => {
     isDraggingScrubber = true;
     scrubberWrap.setPointerCapture?.(e.pointerId);
-    const frac = calcScrubberFraction(e.clientX);
+    const frac = calcScrubberFraction(e);
     currentTime = frac * duration;
     renderProgress(currentTime, duration, ytPlayer?.getVideoLoadedFraction?.() || 0);
   });
@@ -700,7 +747,7 @@ export function createRetroPlayer({
     if (!isDraggingScrubber) return;
     isDraggingScrubber = false;
     scrubberWrap.releasePointerCapture?.(e.pointerId);
-    const frac = calcScrubberFraction(e.clientX);
+    const frac = calcScrubberFraction(e);
     seekTo(frac * duration);
   });
 
@@ -859,9 +906,10 @@ export function createRetroPlayer({
     },
     destroy() {
       destroyed = true;
-      setPseudoFullscreen(false);
+      setTouchFullscreen(false);
       setBlackout(false);
       window.clearTimeout(blackoutUiTimer);
+      window.clearTimeout(controlsTimer);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       document.removeEventListener('visibilitychange', syncWakeLock);
       window.clearInterval(progressTimer);
